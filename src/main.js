@@ -1,4 +1,5 @@
-import { DEFAULT_COURSE_DAYS, MAX_COURSE_DAYS, computeNextSchedule, formatScheduleLabel, getCurrentPhase, isRetry, retriesFor, isQuizComplete, suggestStory } from './study.js';
+import { dictationPanel, bindDictation } from './dictation.js';
+import { DEFAULT_COURSE_DAYS, MAX_COURSE_DAYS, computeNextSchedule, formatScheduleLabel, getCurrentPhase, isRetry, retriesFor, isQuizComplete, suggestStory, dayPractice, registerPractice, newCardAllowance, dailyPlan } from './study.js';
 import {
   CATEGORIES,
   SIX_MONTH_PHASES,
@@ -140,7 +141,8 @@ function createInitialState() {
     completedExercises: {},
     completedScenarios: {},
     completedListening: {},
-    dailyBuilderLog: {},
+    practice: {},
+    dictations: {},
     srsFilter: 'all',
     srsMode: 'listen', // 'listen' (Audio FR -> Sens) | 'produce' (ES -> FR)
     guideSearch: ''
@@ -149,7 +151,7 @@ function createInitialState() {
 
 function loadLocalState() {
   const base = createInitialState();
-  if (typeof window === 'undefined' || !window.localStorage) return base;
+  if (typeof window === 'undefined') return base;
   try {
     const raw = window.localStorage.getItem(LOCAL_STATE_KEY);
     if (!raw) return base;
@@ -164,12 +166,20 @@ function loadLocalState() {
           ? Math.min(MAX_COURSE_DAYS, Math.max(3, Math.round(rawDays)))
           : base.daysLeft;
 
+    const currentDay = Number.isFinite(Number(parsed.currentDay))
+      ? Math.min(upgradedDays, Math.max(1, Math.round(Number(parsed.currentDay)))) : base.currentDay;
+    const practice = parsed.practice && typeof parsed.practice === 'object' ? parsed.practice : {};
+    // Older clients saved only a count, with no exercise IDs.
+    const legacyCount = Math.min(4, Math.max(0, Number(parsed.dailyBuilderLog?.[safeLocalDateKey()]) || 0));
+    if (!practice[currentDay] && legacyCount) {
+      practice[currentDay] = { exercises: Array.from({ length: legacyCount }, (_, i) => 'legacy-' + i) };
+    }
     return {
       ...base,
       daysLeft: upgradedDays,
       courseHorizon: '6m',
       dailyMinutes: Number.isFinite(Number(parsed.dailyMinutes)) ? Math.min(120, Math.max(15, Math.round(Number(parsed.dailyMinutes)))) : base.dailyMinutes,
-      currentDay: Number.isFinite(Number(parsed.currentDay)) ? Math.min(upgradedDays, Math.max(1, Math.round(Number(parsed.currentDay)))) : base.currentDay,
+      currentDay,
       speechRate: Number.isFinite(Number(parsed.speechRate)) ? Math.min(1.5, Math.max(0.55, Number(parsed.speechRate))) : base.speechRate,
       voiceName: typeof parsed.voiceName === 'string' ? parsed.voiceName : '',
       streak: Number.isFinite(Number(parsed.streak)) ? Math.max(1, Math.round(Number(parsed.streak))) : 1,
@@ -180,7 +190,8 @@ function loadLocalState() {
       completedExercises: parsed.completedExercises && typeof parsed.completedExercises === 'object' ? parsed.completedExercises : {},
       completedScenarios: parsed.completedScenarios && typeof parsed.completedScenarios === 'object' ? parsed.completedScenarios : {},
       completedListening: parsed.completedListening && typeof parsed.completedListening === 'object' ? parsed.completedListening : {},
-      dailyBuilderLog: parsed.dailyBuilderLog && typeof parsed.dailyBuilderLog === 'object' ? parsed.dailyBuilderLog : {},
+      practice,
+      dictations: parsed.dictations && typeof parsed.dictations === 'object' ? parsed.dictations : {},
       srsFilter: typeof parsed.srsFilter === 'string' ? parsed.srsFilter : 'all',
       srsMode: parsed.srsMode === 'produce' ? 'produce' : 'listen'
     };
@@ -190,7 +201,7 @@ function loadLocalState() {
 }
 
 function saveLocalState() {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
   try {
     const snapshot = {
       daysLeft: state.daysLeft,
@@ -207,7 +218,8 @@ function saveLocalState() {
       completedExercises: state.completedExercises,
       completedScenarios: state.completedScenarios,
       completedListening: state.completedListening,
-      dailyBuilderLog: state.dailyBuilderLog,
+      practice: state.practice,
+      dictations: state.dictations,
       srsFilter: state.srsFilter,
       srsMode: state.srsMode
     };
@@ -252,7 +264,7 @@ let srsHiddenNewCount = 0;
 let srsExtraNewUnlocked = 0;
 let retryTimer;
 let srsFlipped = false;
-let srsSessionDone = 0;
+
 let isRatingCard = false;
 
 // Ephemeral Builder view state
@@ -278,7 +290,16 @@ let rpPendingBeat = null;
 
 // Ephemeral Reading & Listening studio state
 let activeStoryId = LISTENING_STORIES[0].id;
-let rlDisplayMode = 'fr'; // 'blind' | 'fr' | 'both'
+let rlDisplayMode = 'fr';
+let dictDraft = { value: '' };
+
+function dictationState(story) {
+  const saved = state.dictations[story.id];
+  const completed = Array.isArray(saved?.completed)
+    ? [...new Set(saved.completed.filter(i => Number.isInteger(i) && story.lines[i]))] : [];
+  const index = Number.isInteger(saved?.index) && story.lines[saved.index] ? saved.index : 0;
+  return { completed, index };
+}
 let rlShadowPause = false;
 let rlLoopLine = false;
 let rlPlaying = false;
@@ -391,6 +412,7 @@ function applyTheme(next, persist = true) {
 // FLOATING LEXICAL INSPECTOR POPOVER (MEANING + >= 2 AUDIO EXAMPLES)
 // ============================================================================
 let activeLexEl = null;
+let lexOpenScrollY = 0;
 
 function closeLexPopover(restoreFocus = false) {
   const existing = document.getElementById('lex-popover');
@@ -418,6 +440,7 @@ function openLexPopover(targetEl, rawTerm) {
 
   closeLexPopover(false);
   activeLexEl = targetEl;
+  lexOpenScrollY = window.scrollY;
   targetEl.classList.add('lex-active');
 
   const contextContainer = targetEl.closest('.french-prose, .display-title, .serif, .example-block, .choice-row, td');
@@ -1044,7 +1067,7 @@ function safeReconcileRender() {
   const isBusyInteracting =
     voiceModalOpen ||
     Boolean(document.getElementById('lex-popover')) ||
-    (state.tab === 'listening' && (rlPlaying || rlPaused)) ||
+    (state.tab === 'listening' && (rlPlaying || rlPaused || rlDisplayMode === 'dict')) ||
     (state.tab === 'guide' && document.activeElement?.id === 'guide-search-input') ||
     (state.tab === 'builder' && document.activeElement?.id === 'cloze-input');
 
@@ -1459,7 +1482,7 @@ function initSrsQueue(extraNew = 0) {
 
   const allDue = getDueCards(state.srsFilter);
   const m = computeMetrics();
-  const dailyNewLimit = Math.min(12, Math.max(5, m.cardsPerDay)) + srsExtraNewUnlocked;
+  const dailyNewLimit = newCardAllowance(m.cardsPerDay, dayPractice(state.practice, state.currentDay).introduced.length, srsExtraNewUnlocked);
 
   const reviewsAndLapses = [];
   const newCards = [];
@@ -1471,6 +1494,8 @@ function initSrsQueue(extraNew = 0) {
     else newCards.push(c);
   }
 
+  const focus = DAILY_MISSIONS[(state.currentDay - 1) % DAILY_MISSIONS.length].focus;
+  newCards.sort((a, b) => Number(b.cat === focus) - Number(a.cat === focus));
   const keptNew = newCards.slice(0, dailyNewLimit);
   srsHiddenNewCount = Math.max(0, newCards.length - keptNew.length);
   srsQueue = [...reviewsAndLapses, ...keptNew];
@@ -1495,11 +1520,14 @@ function rateCard(cardId, quality) {
   try {
     const current = getCardSRS(cardId);
     const nextMeta = computeNextSchedule(current, quality, Date.now());
+    if (!current.reps && !isRetry(current)) {
+      registerPractice(state.practice, state.currentDay, 'introduced', cardId);
+    }
     state.srs[cardId] = nextMeta;
 
     // Only count successful recall (q >= 2) toward daily SRS completion
     if (Number(quality) >= 2) {
-      srsSessionDone += 1;
+      const srsSessionDone = registerPractice(state.practice, state.currentDay, 'cards', cardId);
       if (srsSessionDone >= 5 && !state.completedDays[state.currentDay]?.srs) {
         markDayTask('srs', true);
       }
@@ -1684,16 +1712,26 @@ function renderChrome() {
 // ============================================================================
 // VIEW 1: AUJOURD'HUI (PARCOURS 6 MOIS · PLAN EDITORIAL)
 // ============================================================================
+function nextStepButton() {
+  const { next } = dailyPlan(state.dailyMinutes, state.completedDays[state.currentDay]);
+  const style = 'btn btn-ink btn-sm';
+  if (next === 'srs') {
+    return `<button type="button" class="jump-srs-btn ${style}" data-cat="all">Réviser les cartes ${ICONS.arrowRight}</button>`;
+  }
+  const label = next === 'builder' ? 'Construire des phrases' : next === 'mission' ? 'Relever le défi' : 'Voir ma séance';
+  return `<button type="button" class="jump-tab-btn ${style}" data-goto="${next === 'builder' ? 'builder' : 'sprint'}" ${next === 'mission' ? 'data-challenge' : ''}>${label} ${ICONS.arrowRight}</button>`;
+}
+
 function renderSprintView() {
   const m = computeMetrics();
   const phase = getCurrentPhase(state.currentDay, state.daysLeft);
   const suggested = suggestStory(LISTENING_STORIES, phase.month, state.completedListening);
   const mission = DAILY_MISSIONS[(state.currentDay - 1) % DAILY_MISSIONS.length];
   const dayTasks = state.completedDays[state.currentDay] || { listening: false, srs: false, builder: false, mission: false };
-  const tasksDone = [dayTasks.listening, dayTasks.srs, dayTasks.builder, dayTasks.mission].filter(Boolean).length;
-  const todayKey = safeLocalDateKey();
-  const todayBuilderCount = Number((state.dailyBuilderLog && state.dailyBuilderLog[todayKey]) || 0);
-
+  const { next, done, remaining, durations } = dailyPlan(state.dailyMinutes, dayTasks);
+  const action = key => key === next ? 'btn-ink' : 'btn-secondary';
+  const practice = dayPractice(state.practice, state.currentDay);
+  const todayBuilderCount = practice.exercises.length;
   const progressPct = Math.round(100 * m.masteredCount / m.totalCards);
 
   return `
@@ -1707,25 +1745,90 @@ function renderSprintView() {
             <button type="button" id="next-day-btn" class="icon-btn" aria-label="Jour suivant" ${state.currentDay >= state.daysLeft ? 'disabled' : ''}>${ICONS.chevronRight}</button>
           </div>
         </div>
-        <h1 class="display-title">${renderInteractiveFr(mission.title)}</h1>
-
-        <!-- Quiet Inline Progress Strip -->
-        <div class="stack-xs" style="padding-top:8px;">
-          <div class="row-between text-xs">
-            <span class="body-text">Cartes maîtrisées · <strong class="mono">${progressPct} %</strong></span>
-            <span class="mono muted">${Object.keys(state.completedListening).length}/${LISTENING_STORIES.length} audios · ${m.masteredCount}/${m.totalCards} cartes · série ${state.streak}j</span>
+        <div class="journal-head">
+          <div class="stack-md">
+            <h1 class="display-title">${renderInteractiveFr(mission.title.replaceAll('« ', '« ').replaceAll(' »', ' »'))}</h1>
+            <div class="session-status" role="status">
+              <div class="session-marks" aria-hidden="true">
+                ${Object.keys(durations).map(key => `<i class="${dayTasks[key] ? 'complete' : key === next ? 'current' : ''}"></i>`).join('')}
+              </div>
+              <span>${done === 4 ? 'Séance terminée' : `${done} sur 4 · Environ ${remaining} min restantes`}</span>
+            </div>
+            ${done === 4 ? state.currentDay < state.daysLeft
+              ? `<button class="btn btn-ink" type="button" id="continue-day">Passer au jour ${state.currentDay + 1} ${ICONS.arrowRight}</button>`
+              : '<p>Bravo, tu as terminé la séance du dernier jour !</p>' : ''}
           </div>
-          <div class="hairline-progress">
-            <div class="hairline-progress-fill" style="width:${progressPct}%;"></div>
-          </div>
+          <img src="/paris.svg" alt="" width="330" height="165" />
         </div>
       </header>
 
+      <section class="stack-sm">
+        <div class="row-between">
+          <h2 class="section-title">Ma séance</h2>
+          <div class="row session-length" role="group" aria-label="Durée de la séance">
+            ${[...new Set([15, 20, 30, 45, 60, state.dailyMinutes])].sort((a,b) => a-b).map(mins =>
+              `<button type="button" class="mins-btn" aria-label="${mins} minutes" aria-pressed="${state.dailyMinutes === mins}" data-mins="${mins}">${mins}<span class="minute-unit"> min</span></button>`
+            ).join('')}
+          </div>
+        </div>
+
+        <div class="ruled-list">
+          <div class="ruled-row ${dayTasks.listening ? 'done' : ''}">
+            <label class="row" style="align-items:flex-start;flex:1;min-width:0;cursor:pointer;gap:12px;">
+              <input type="checkbox" class="day-task-cb ruled-check" data-task="listening" ${dayTasks.listening ? 'checked' : ''} />
+              <div class="stack-xs" style="gap:2px;">
+                <span class="ruled-title">Écoute et répétition <small>${durations.listening} min</small></span>
+                <span class="text-xs muted">${suggested ? esc(suggested.title) + ' · ' : ''}Écoute sans texte, puis lis et répète à voix haute.</span>
+              </div>
+            </label>
+            <button type="button" class="jump-tab-btn btn ${action('listening')} btn-sm" data-goto="listening" data-story="${suggested?.id || activeStoryId}">Écouter</button>
+          </div>
+
+          <div class="ruled-row ${dayTasks.srs ? 'done' : ''}">
+            <label class="row" style="align-items:flex-start;flex:1;min-width:0;cursor:pointer;gap:12px;">
+              <input type="checkbox" class="day-task-cb ruled-check" data-task="srs" ${dayTasks.srs ? 'checked' : ''} />
+              <div class="stack-xs" style="gap:2px;">
+                <span class="ruled-title">Cartes de mémoire <small>${durations.srs} min</small></span>
+                <span class="text-xs muted">Retrouve le sens de 5 expressions · ${Math.min(5, practice.cards.length)}/5</span>
+              </div>
+            </label>
+            <button type="button" class="jump-srs-btn btn ${action('srs')} btn-sm" data-cat="all">Réviser</button>
+          </div>
+
+          <div class="ruled-row ${dayTasks.builder ? 'done' : ''}">
+            <label class="row" style="align-items:flex-start;flex:1;min-width:0;cursor:pointer;gap:12px;">
+              <input type="checkbox" class="day-task-cb ruled-check" data-task="builder" ${dayTasks.builder ? 'checked' : ''} />
+              <div class="stack-xs" style="gap:2px;">
+                <span class="ruled-title">Expression <small>${durations.builder} min</small> ${todayBuilderCount > 0 ? `<span class="mono text-xs muted">(${Math.min(4, todayBuilderCount)}/4 aujourd’hui)</span>` : ''}</span>
+                <span class="text-xs muted">Construis 4 phrases différentes ou termine un dialogue.</span>
+              </div>
+            </label>
+            <button type="button" class="jump-tab-btn btn ${action('builder')} btn-sm" data-goto="builder">Pratiquer</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Signature Dark Editorial Callout: Real Daily Challenge -->
+      <section class="dark-panel stack-sm">
+        <div class="row-between">
+          <span class="eyebrow" style="color:var(--on-dark-muted);">Défi du jour · ${durations.mission} min</span>
+          <label class="row text-xs" style="cursor:pointer;color:var(--on-dark-muted);">
+            <input type="checkbox" class="day-task-cb ruled-check" data-task="mission" ${dayTasks.mission ? 'checked' : ''} />
+            <span>${dayTasks.mission ? 'Défi relevé' : 'Valider le défi'}</span>
+          </label>
+        </div>
+        <p class="serif" style="margin:0;font-size:20px;line-height:1.45;color:var(--on-dark);">
+          ${renderInteractiveFr(mission.challenge)}
+        </p>
+      </section>
+
+      <details class="journal-details">
+        <summary>Mon parcours <span class="mono text-xs muted">Étape ${phase.month} / 6</span></summary>
       <!-- 6-Month Progression Roadmap Strip -->
       <section class="cream-panel phase-strip stack-sm">
         <div class="row-between" style="align-items:flex-start;">
           <div class="stack-xs" style="gap:3px;flex:1;min-width:210px;">
-            <span class="eyebrow">Parcours 6 mois · Étape ${phase.month}/6 (${esc(phase.level)})</span>
+            <span class="eyebrow">Étape ${phase.month}/6 (${esc(phase.level)})</span>
             <div class="serif" style="font-size:20px;line-height:1.25;color:var(--ink);">${renderInteractiveFr(phase.title)}</div>
             <p style="margin:0;" class="text-xs muted">${renderInteractiveFr(phase.goal)}</p>
           </div>
@@ -1742,13 +1845,13 @@ function renderSprintView() {
               .join('')}
           </div>
         </div>
-        <div class="phase-grid" aria-label="Progression par mois">
+        <div class="phase-grid" aria-label="Étapes du parcours">
           ${SIX_MONTH_PHASES.map((p) => {
             const isCurrent = p.month === phase.month;
             const isDone = p.month < phase.month;
             return `
               <div class="phase-step ${isCurrent ? 'current' : isDone ? 'done' : ''}" title="${esc(p.title)} (${esc(p.level)})">
-                <span class="mono text-xs">${isCurrent ? `M${p.month} · Actuel` : `M${p.month}`}</span>
+                <span class="mono text-xs">${isCurrent ? `Nº ${p.month} · Actuel` : `Nº ${p.month}`}</span>
                 <span class="phase-step-level mono">${esc(p.level)}</span>
               </div>
             `;
@@ -1756,77 +1859,15 @@ function renderSprintView() {
         </div>
       </section>
 
-      <!-- Today's Ruled Study Routine -->
+      </details>
+
       <section class="stack-sm">
         <div class="row-between">
-          <h2 class="section-title">Routine du jour</h2>
-          <span class="mono text-xs muted">${tasksDone} sur 4 · ${state.dailyMinutes} min</span>
+          <h2 class="section-title">Mes progrès</h2>
+          <span class="text-xs muted">${Object.keys(state.completedListening).length}/${LISTENING_STORIES.length} écoutes · ${state.streak} j de suite</span>
         </div>
-
-        <div class="ruled-list">
-          <div class="ruled-row ${dayTasks.listening ? 'done' : ''}">
-            <label class="row" style="align-items:flex-start;flex:1;min-width:0;cursor:pointer;gap:12px;">
-              <input type="checkbox" class="day-task-cb ruled-check" data-task="listening" ${dayTasks.listening ? 'checked' : ''} />
-              <div class="stack-xs" style="gap:2px;">
-                <span class="ruled-title">Lecture &amp; Audio en français</span>
-                <span class="text-xs muted">${suggested ? esc(suggested.title) + ' · ' : ''}Écoute sans texte, puis lis et répète à voix haute.</span>
-              </div>
-            </label>
-            <button type="button" class="jump-tab-btn btn btn-primary btn-sm" data-goto="listening" data-story="${suggested?.id || activeStoryId}">Écouter</button>
-          </div>
-
-          <div class="ruled-row ${dayTasks.srs ? 'done' : ''}">
-            <label class="row" style="align-items:flex-start;flex:1;min-width:0;cursor:pointer;gap:12px;">
-              <input type="checkbox" class="day-task-cb ruled-check" data-task="srs" ${dayTasks.srs ? 'checked' : ''} />
-              <div class="stack-xs" style="gap:2px;">
-                <span class="ruled-title">Révision SRS · ${esc(CATEGORIES[mission.focus].label)}</span>
-                <span class="text-xs muted">${Math.min(12, Math.max(5, m.cardsPerDay))} nouvelles cartes aujourd’hui + révisions à voix haute.</span>
-              </div>
-            </label>
-            <button type="button" class="jump-srs-btn btn btn-secondary btn-sm" data-cat="${esc(mission.focus)}">Réviser</button>
-          </div>
-
-          <div class="ruled-row ${dayTasks.builder ? 'done' : ''}">
-            <label class="row" style="align-items:flex-start;flex:1;min-width:0;cursor:pointer;gap:12px;">
-              <input type="checkbox" class="day-task-cb ruled-check" data-task="builder" ${dayTasks.builder ? 'checked' : ''} />
-              <div class="stack-xs" style="gap:2px;">
-                <span class="ruled-title">Production active ${todayBuilderCount > 0 ? `<span class="mono text-xs muted">(${Math.min(4, todayBuilderCount)}/4 aujourd’hui)</span>` : ''}</span>
-                <span class="text-xs muted">Construis 4 phrases réelles ou termine un dialogue en situation concrète.</span>
-              </div>
-            </label>
-            <button type="button" class="jump-tab-btn btn btn-secondary btn-sm" data-goto="builder">Pratiquer</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Signature Dark Editorial Callout: Real Daily Challenge -->
-      <section class="dark-panel stack-sm">
-        <div class="row-between">
-          <span class="eyebrow" style="color:var(--on-dark-muted);">Défi réel aujourd’hui (clique un mot pour traduire)</span>
-          <label class="row text-xs" style="cursor:pointer;color:var(--on-dark-muted);">
-            <input type="checkbox" class="day-task-cb ruled-check" data-task="mission" ${dayTasks.mission ? 'checked' : ''} />
-            <span>${dayTasks.mission ? 'Accompli' : 'Marquer fait'}</span>
-          </label>
-        </div>
-        <p class="serif" style="margin:0;font-size:20px;line-height:1.45;color:var(--on-dark);">
-          « ${renderInteractiveFr(mission.challenge)} »
-        </p>
-      </section>
-
-      <!-- 5 Pareto Pillars Index -->
-      <section class="stack-sm">
-        <div class="row-between">
-          <h2 class="section-title">Les 5 piliers 80/20</h2>
-          <div class="row" style="gap:4px;">
-            ${[15, 30, 45, 60]
-              .map(
-                (mins) =>
-                  `<button type="button" class="mins-btn btn btn-sm ${state.dailyMinutes === mins ? 'btn-ink' : 'btn-secondary'}" data-mins="${mins}">${mins}m</button>`
-              )
-              .join('')}
-          </div>
-        </div>
-
+        <span class="text-sm">${m.masteredCount} cartes maîtrisées sur ${m.totalCards} · ${progressPct} %</span>
+        <div class="hairline-progress"><div class="hairline-progress-fill" style="width:${progressPct}%"></div></div>
         <div style="border-top:1px solid var(--hairline);">
           ${Object.keys(CATEGORIES)
             .map((k) => {
@@ -1853,6 +1894,7 @@ function renderSprintView() {
 // ============================================================================
 function renderListeningView() {
   const story = getActiveStory();
+  const dict = dictationState(story);
   const storyAnswers = rlAnswers[story.id] || {};
   const checked = Boolean(rlQuizChecked[story.id]);
 
@@ -1895,7 +1937,7 @@ function renderListeningView() {
       </details>
 
       <!-- Sticky Dark Minimalist Audio Console -->
-      <section class="audio-console" aria-label="Lecteur audio français">
+      <section class="audio-console" ${rlDisplayMode === 'dict' ? 'hidden' : ''} aria-label="Lecteur audio français">
         <div class="row-between" style="gap:10px;">
           <div class="row console-controls">
             <button type="button" id="rl-play-toggle-btn" class="play-circle" aria-label="${rlPlaying && !rlPaused ? 'Mettre en pause' : 'Écouter toute l’histoire'}" title="Lecture / Pause (Espace)">
@@ -1942,21 +1984,22 @@ function renderListeningView() {
       </section>
 
       <!-- Reading Mode Tabs -->
-      <div class="sub-tabs" role="tablist">
+      <div class="sub-tabs reading-modes" role="group" aria-label="Mode de lecture">
         ${[
-          { id: 'blind', label: '1. Écoute pure (sans texte)' },
-          { id: 'fr', label: '2. Texte en français' },
-          { id: 'both', label: '3. Bilingue (FR + ES)' }
+          { id: 'blind', label: 'Écoute' },
+          { id: 'fr', label: 'Texte' },
+          { id: 'both', label: 'Bilingue' },
+          { id: 'dict', label: 'Dictée' }
         ]
           .map(
             (mode) =>
-              `<button type="button" class="rl-mode-btn sub-tab ${rlDisplayMode === mode.id ? 'active' : ''}" data-mode="${mode.id}">${mode.label}</button>`
+              `<button type="button" class="rl-mode-btn sub-tab ${rlDisplayMode === mode.id ? 'active' : ''}" aria-pressed="${rlDisplayMode === mode.id}" data-mode="${mode.id}">${mode.label}</button>`
           )
           .join('')}
       </div>
 
       <!-- Reading Canvas -->
-      ${rlDisplayMode === 'blind'
+      ${rlDisplayMode === 'dict' ? dictationPanel(story, dict.index, dict.completed) : rlDisplayMode === 'blind'
         ? `
           <div class="cream-panel stack-md" style="text-align:center;">
             <p class="serif" style="margin:0;font-size:21px;">Entraîne ton oreille avant de lire le texte.</p>
@@ -2064,6 +2107,7 @@ function renderListeningView() {
         ${checked && story.challenge ? `<div class="cream-panel stack-sm"><h3 class="section-title">À toi de parler</h3><p>${esc(story.challenge)}</p></div>` : ''}
         <div class="row">
           ${checked ? '' : `<button type="button" id="rl-check-quiz-btn" class="btn btn-primary" ${isQuizComplete(story, storyAnswers) ? '' : 'disabled'}>Vérifier et enregistrer</button>`}
+          ${checked ? nextStepButton() : ''}
           ${checked ? `<button type="button" id="rl-reset-quiz-btn" class="btn btn-secondary btn-sm">${ICONS.rotate}<span>Réessayer</span></button>` : ''}
         </div>
       </section>
@@ -2260,13 +2304,14 @@ function renderSrsView() {
           .join('')}
       </div>
 
+      ${state.completedDays[state.currentDay]?.srs ? `<div class="row-between text-sm"><span>Révision du jour terminée</span>${nextStepButton()}</div>` : ''}
       ${cardHtml}
 
       <div class="row-between text-xs muted">
         <span class="mono">Espace retourner · 1–4 évaluer · R audio</span>
         <div class="row" style="gap:10px;">
           ${srsHiddenNewCount > 0 && currentCard ? `<button type="button" id="srs-more-new-inline-btn" class="text-link text-xs">+10 nouvelles (${srsHiddenNewCount})</button>` : ''}
-          <span>Session actuelle : ${srsSessionDone} révisées</span>
+          <span>Cartes réussies ce jour · ${dayPractice(state.practice, state.currentDay).cards.length}</span>
         </div>
       </div>
     </div>
@@ -2298,17 +2343,13 @@ function ensureExerciseBank(ex) {
 
 function recordBuilderSuccess(exId) {
   state.completedExercises[exId] = true;
-  const todayKey = safeLocalDateKey();
-  if (!state.dailyBuilderLog || typeof state.dailyBuilderLog !== 'object') {
-    state.dailyBuilderLog = {};
-  }
-  state.dailyBuilderLog[todayKey] = Number(state.dailyBuilderLog[todayKey] || 0) + 1;
+  const count = registerPractice(state.practice, state.currentDay, 'exercises', exId);
   touchLocalState();
 
   if (auth.currentUser && !isResetting) {
     saveActivityLogDoc(auth.currentUser.uid, 'exercise', exId, 100, true).catch(() => {});
   }
-  if (state.dailyBuilderLog[todayKey] >= 4) {
+  if (count >= 4 && !state.completedDays[state.currentDay]?.builder) {
     markDayTask('builder', true);
   }
 }
@@ -2378,6 +2419,7 @@ function renderBuilderView() {
         </div>
         <div class="row">
           ${audioIconBtnHtml(exFeedback.solution, 'Écouter la solution', false)}
+          ${exFeedback.ok && state.completedDays[state.currentDay]?.builder ? nextStepButton() : ''}
           <button type="button" id="next-ex-btn" class="btn btn-primary btn-sm">Suivant ${ICONS.arrowRight}</button>
         </div>
       </div>
@@ -2727,16 +2769,41 @@ function bindViewEvents() {
     btn.addEventListener('click', () => {
       stopStoryPlayback(true, true);
       state.tab = btn.dataset.goto;
+      if (state.tab === 'builder') {
+        const { exercises } = dayPractice(state.practice, state.currentDay);
+        exFilter = 'all';
+        const start = ((state.currentDay - 1) * 4) % EXERCISES.length;
+        exIndex = start;
+        for (let i = 0; i < EXERCISES.length; i++) {
+          const index = (start + i) % EXERCISES.length;
+          if (!exercises.includes(EXERCISES[index].id)) {
+            exIndex = index;
+            break;
+          }
+        }
+        currentBankExId = null;
+        exFeedback = null;
+        exClozeValue = '';
+      }
       if (btn.dataset.story) {
         activeStoryId = btn.dataset.story;
+        if (rlQuizChecked[activeStoryId] && !state.completedDays[state.currentDay]?.listening) {
+          rlQuizChecked[activeStoryId] = false;
+          rlAnswers[activeStoryId] = {};
+        }
         rlSelectedGloss = null;
         rlBlindPeekIdx = -1;
         rlDisplayMode = 'blind';
         rlLoopLine = false;
       }
-      if (state.tab === 'srs') initSrsQueue();
       render();
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (btn.hasAttribute('data-challenge')) {
+        const challenge = root.querySelector('[data-task="mission"]');
+        challenge.focus({ preventScroll: true });
+        challenge.scrollIntoView({ block: 'center' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
     });
   });
 
@@ -2745,13 +2812,17 @@ function bindViewEvents() {
       cb.addEventListener('change', () => {
         markDayTask(cb.dataset.task, cb.checked);
         render();
+        document.querySelector(`[data-task="${cb.dataset.task}"]`)?.focus({ preventScroll: true });
       });
+    });
+
+    document.getElementById('continue-day')?.addEventListener('click', () => {
+      document.getElementById('next-day-btn').click();
     });
 
     document.getElementById('prev-day-btn')?.addEventListener('click', () => {
       if (state.currentDay > 1) {
         state.currentDay -= 1;
-        srsSessionDone = 0;
         touchLocalState();
         syncProfileToCloud();
         render();
@@ -2761,7 +2832,6 @@ function bindViewEvents() {
     document.getElementById('next-day-btn')?.addEventListener('click', () => {
       if (state.currentDay < state.daysLeft) {
         state.currentDay += 1;
-        srsSessionDone = 0;
         touchLocalState();
         syncProfileToCloud();
         render();
@@ -2774,6 +2844,7 @@ function bindViewEvents() {
         touchLocalState();
         syncProfileToCloud();
         render();
+        document.querySelector('.mins-btn[aria-pressed="true"]')?.focus({ preventScroll: true });
       });
     });
 
@@ -2787,12 +2858,39 @@ function bindViewEvents() {
         touchLocalState();
         syncProfileToCloud();
         render();
+        root.querySelector('.journal-details').open = true;
+        root.querySelector(`[data-horizon-days="${targetDays}"]`).focus();
       });
     });
   }
 
   if (state.tab === 'listening') {
     const story = getActiveStory();
+
+    if (rlDisplayMode === 'dict') {
+      const dict = dictationState(story);
+      const key = story.id + ':' + dict.index;
+      if (dictDraft.key !== key) dictDraft = { key, value: '' };
+      bindDictation(root, {
+        text: story.lines[dict.index].fr,
+        draft: dictDraft,
+        play: speakFr,
+        move(delta) {
+          stopStoryPlayback(true, true);
+          dict.index = (dict.index + delta + story.lines.length) % story.lines.length;
+          state.dictations[story.id] = dict;
+          saveLocalState();
+          render();
+          root.querySelector('#dict-play').focus();
+        },
+        complete() {
+          if (!dict.completed.includes(dict.index)) dict.completed.push(dict.index);
+          state.dictations[story.id] = dict;
+          saveLocalState();
+          root.querySelector('.dictation .mono').textContent = `Réussites · ${dict.completed.length}/${story.lines.length}`;
+        }
+      });
+    }
 
     root.querySelectorAll('.rl-select-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2850,9 +2948,11 @@ function bindViewEvents() {
 
     root.querySelectorAll('.rl-mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (rlDisplayMode === 'dict' || btn.dataset.mode === 'dict') stopStoryPlayback(true, true);
         rlDisplayMode = btn.dataset.mode;
         if (rlDisplayMode !== 'blind') rlBlindPeekIdx = -1;
         render();
+        root.querySelector('.reading-modes [aria-pressed="true"]').focus({ preventScroll: true });
       });
     });
 
@@ -3320,12 +3420,14 @@ function initApp() {
     if (focusedLex && (e.key === 'Enter' || e.code === 'Space')) {
       e.preventDefault();
       openLexPopover(focusedLex, focusedLex.dataset.lex || focusedLex.textContent);
+      document.querySelector('#lex-popover .lex-popover-audio')?.focus({ preventScroll: true });
       return;
     }
 
     const tag = e.target?.tagName;
     if (e.defaultPrevented || tag === 'SUMMARY' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
+    if (state.tab === 'listening' && rlDisplayMode === 'dict') return;
     // Reading & Listening keyboard ergonomics
     if (state.tab === 'listening') {
       const story = getActiveStory();
@@ -3375,9 +3477,9 @@ function initApp() {
   window.addEventListener('resize', () => closeLexPopover(false));
   window.addEventListener(
     'scroll',
-    (e) => {
-      // Dismiss desktop anchored popover on page scroll so it never floats detached
-      if (window.innerWidth > 860 && document.getElementById('lex-popover') && !e.target?.closest?.('#lex-popover')) {
+    () => {
+      // A keyboard focus scroll may already have finished before its event arrives.
+      if (activeLexEl && window.innerWidth > 860 && window.scrollY !== lexOpenScrollY) {
         closeLexPopover(false);
       }
     },
@@ -3469,11 +3571,11 @@ function initApp() {
     startScenario(SCENARIOS[0].id);
     rlAnswers = {};
     rlQuizChecked = {};
+    dictDraft = { value: '' };
     exIndex = 0;
     exSelectedTokens = [];
     exFeedback = null;
     exClozeValue = '';
-    srsSessionDone = 0;
     render();
 
     try {

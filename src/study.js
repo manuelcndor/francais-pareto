@@ -107,3 +107,31 @@ export function suggestStory(stories, month, scores) {
       return !best || score < (scores[best.id] ?? -1) ? story : best;
     }, null);
 }
+
+// Partial counts stay on the device. Only completed tasks use the cloud schema.
+export function dayPractice(log, day) {
+  const row = log?.[day];
+  const ids = values => Array.isArray(values) ? [...new Set(values.filter(id => typeof id === 'string'))] : [];
+  return { cards: ids(row?.cards), exercises: ids(row?.exercises), introduced: ids(row?.introduced) };
+}
+
+export function registerPractice(log, day, group, id) {
+  const row = dayPractice(log, day);
+  if (!row[group].includes(id)) row[group].push(id);
+  log[day] = row;
+  return row[group].length;
+}
+
+export function newCardAllowance(cardsPerDay, introduced, extra = 0) {
+  return Math.max(0, Math.min(12, Math.max(5, cardsPerDay)) + extra - introduced);
+}
+
+export function dailyPlan(minutes, completed = {}) {
+  const listening = Math.round(minutes * 0.35);
+  const srs = Math.round(minutes * 0.25);
+  const builder = Math.round(minutes * 0.25);
+  const durations = { listening, srs, builder, mission: minutes - listening - srs - builder };
+  const pending = Object.keys(durations).filter(key => !completed[key]);
+  return { durations, next: pending[0], done: 4 - pending.length,
+    remaining: pending.reduce((sum, key) => sum + durations[key], 0) };
+}
