@@ -1,0 +1,16 @@
+{
+  "name": "francais-pareto-a2",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Français Pareto 80/20 — Sprint interactivo A2 a Oral Real en Francia",
+  "scripts": {
+    "build": "bun build src/main.js --outfile public/app.js --target browser --minify",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "firebase": "^11.6.0"
+  }
+}

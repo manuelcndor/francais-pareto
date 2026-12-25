@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "StudyProfile": {
+      "title": "Study Profile",
+      "description": "User sprint configuration and study streak for Français Pareto 80/20",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID",
+          "maxLength": 128
+        },
+        "daysLeft": {
+          "type": "integer",
+          "description": "Remaining days in France (3 to 30)"
+        },
+        "dailyMinutes": {
+          "type": "integer",
+          "description": "Daily study time budget in minutes (15 to 120)"
+        },
+        "currentDay": {
+          "type": "integer",
+          "description": "Current sprint day number (1 to 30)"
+        },
+        "speechRate": {
+          "type": "number",
+          "description": "Preferred French audio playback rate (0.5 to 1.5)"
+        },
+        "voiceName": {
+          "type": "string",
+          "description": "Preferred browser French voice name",
+          "maxLength": 120
+        },
+        "streak": {
+          "type": "integer",
+          "description": "Consecutive study days"
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "description": "Last active calendar date YYYY-MM-DD",
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last update",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "ownerId",
+        "daysLeft",
+        "dailyMinutes",
+        "currentDay",
+        "speechRate",
+        "voiceName",
+        "streak",
+        "lastActiveDate",
+        "updatedAt"
+      ]
+    },
+    "SrsReview": {
+      "title": "SRS Card Review",
+      "description": "Spaced repetition scheduling state for a single Pareto flashcard",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID",
+          "maxLength": 128
+        },
+        "cardId": {
+          "type": "string",
+          "description": "Identifier of the flashcard",
+          "maxLength": 20,
+          "pattern": "^[a-z][0-9]{1,3}$"
+        },
+        "reps": {
+          "type": "integer",
+          "description": "Successful consecutive repetitions"
+        },
+        "interval": {
+          "type": "integer",
+          "description": "Review interval in days"
+        },
+        "ease": {
+          "type": "number",
+          "description": "SM-2 ease factor"
+        },
+        "dueTs": {
+          "type": "number",
+          "description": "Next review due epoch timestamp in ms"
+        },
+        "mastered": {
+          "type": "boolean",
+          "description": "Whether the card is mastered"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last review",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "ownerId",
+        "cardId",
+        "reps",
+        "interval",
+        "ease",
+        "dueTs",
+        "mastered",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "Activity Completion Log",
+      "description": "Completion and best score record for Reading & Listening tracks, exercises, roleplays, and daily tasks",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID",
+          "maxLength": 128
+        },
+        "activityType": {
+          "type": "string",
+          "description": "Type of learning activity: listening, exercise, scenario, or daily_task",
+          "maxLength": 20
+        },
+        "itemId": {
+          "type": "string",
+          "description": "Identifier of the track, exercise, scenario, or day_task key",
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "score": {
+          "type": "integer",
+          "description": "Best score percentage (0 to 100)"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the item is completed"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last update",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "ownerId",
+        "activityType",
+        "itemId",
+        "score",
+        "completed",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/studyProfiles/{profileId}": {
+      "schema": "StudyProfile",
+      "description": "Per-user sprint configuration and streak document keyed by user UID"
+    },
+    "/srsReviews/{reviewId}": {
+      "schema": "SrsReview",
+      "description": "Per-user spaced repetition review states keyed by {uid}_{cardId}"
+    },
+    "/activityLogs/{logId}": {
+      "schema": "ActivityLog",
+      "description": "Per-user completion records for audios, exercises, dialogues, and daily tasks"
+    }
+  }
+}
