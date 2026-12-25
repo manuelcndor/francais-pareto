@@ -12,12 +12,12 @@ Application web interactive d'immersion en français conçue pour les hispanopho
 - **Double moteur audio (`src/audio.js`)** : voix françaises du navigateur (gratuites, instantanées) + support optionnel de **Gemini 3.8 Flash TTS** (clé API Google AI Studio conservée uniquement dans le navigateur).
 - **Synchronisation cloud optionnelle (`src/firebase.js`)** : local-first dans le navigateur + connexion Google (Firebase Auth + Firestore Enterprise) avec fusion automatique du progrès invité.
 
-## Développement local
+## Développement local (Node.js 20+)
 
 ```bash
-bun install
-bun run build
-npm start
+npm ci
+npm run verify   # Vérification syntaxique + tests + build esbuild
+npm start        # Lance Express sur http://127.0.0.1:8080
 ```
 
-L'application démarre sur `http://localhost:8080`.
+Voir [`AGENTS.md`](./AGENTS.md) pour la carte d'architecture, les invariants produit et les conventions de contribution (optimisé pour Codex).

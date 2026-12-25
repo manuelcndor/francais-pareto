@@ -1,16 +1,25 @@
 {
   "name": "francais-pareto-a2",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Français Pareto 80/20 — Sprint interactivo A2 a Oral Real en Francia",
+  "description": "Parlez — Cours interactif de français Pareto 80/20 (6 mois, A2 → B2)",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
-    "build": "bun build src/main.js --outfile public/app.js --target browser --minify",
-    "start": "node server.js"
+    "build": "node scripts/build.mjs",
+    "build:bun": "bun build src/main.js --outfile public/app.js --target browser --minify",
+    "check": "node scripts/check.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "verify": "npm run check && npm test && npm run build",
+    "start": "node server.js",
+    "dev": "npm run build && npm start"
   },
   "dependencies": {
     "express": "^4.21.2"
   },
   "devDependencies": {
+    "esbuild": "^0.25.0",
     "firebase": "^11.6.0"
   }
 }
