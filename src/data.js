@@ -64,8 +64,8 @@ export const CATEGORIES = {
         month: 5,
         days: [121, 150],
         level: 'B1+ → B2',
-        title: 'Mois 5 · Écoute rapide & Shadowing',
-        goal: 'Comprendre le français rapide à 1.0x–1.15x sans sous-titres et reproduire l\'intonation parisienne.'
+        title: 'Mois 5 · Écoute rapide et répétition',
+        goal: 'Comprendre le français rapide à 1,0×–1,15× sans sous-titres et reproduire l\'intonation parisienne.'
       },
       {
         month: 6,
@@ -100,7 +100,7 @@ export const CATEGORIES = {
         exampleEs: 'En realidad, vivo en Francia solo hasta fin de mes.',
         example2Fr: 'Je pensais que c\'était loin, mais en fait c\'est juste à côté.',
         example2Es: 'Pensaba que estaba lejos, pero en realidad está justo al lado.',
-        tip: 'Prononce bien le « t » final (« fet »). Il te donne une seconde pour réfléchir tout en sonnant très naturel.'
+        tip: 'Prononce bien le « t » final (« fait »). Il te donne une seconde pour réfléchir tout en sonnant très naturel.'
       },
       {
         id: 'c3', cat: 'conectores', impact: 'Top 1%',
@@ -494,7 +494,7 @@ export const CATEGORIES = {
         exampleEs: '¡Lo siento, llego un poco tarde!',
         example2Fr: 'Chuis juste devant la boulangerie, j\'arrive tout de suite.',
         example2Es: 'Estoy justo delante de la panadería, llego enseguida.',
-        tip: 'Si tu entends un « shüi » rapide, ce n\'est pas un nouveau mot : c\'est « je suis » contracté.'
+        tip: 'Si tu entends « chuis », ce n\'est pas un nouveau mot : c\'est « je suis » contracté.'
       },
       {
         id: 'o3', cat: 'oral', impact: 'Top 1%',
@@ -513,7 +513,7 @@ export const CATEGORIES = {
         id: 'o4', cat: 'oral', impact: 'Top 1%',
         fr: 'Nous → On + verbe',
         audioFr: 'On va. On mange ensemble ?',
-        oral: 'On + verbe (3e pers. sing.)',
+        oral: 'On + verbe (troisième personne du singulier)',
         es: 'Nosotros (95% del habla en Francia usa "On")',
         phonetic: 'on va / on a',
         exampleFr: 'On mange ensemble ce soir ?',
@@ -686,8 +686,8 @@ export const CATEGORIES = {
         phonetic: 'sa sa-pel co-man, sa',
         exampleFr: 'Excusez-moi, ça s\'appelle comment ce gâteau ?',
         exampleEs: 'Disculpe, ¿cómo se llama este pastel?',
-        example2Fr: 'Comment on dit « recibo » en français ? Ah, « un ticket de caisse » !',
-        example2Es: '¿Cómo se dice «recibo» en francés? ¡Ah, «un ticket de caisse»!',
+        example2Fr: 'Comment on dit ça en français ? Ah, un ticket de caisse !',
+        example2Es: '¿Cómo se dice eso en francés? ¡Ah, un recibo!',
         tip: 'Transforme chaque achat ou échange en mini-leçon de vocabulaire en situation réelle.'
       },
       {
@@ -847,9 +847,9 @@ export const CATEGORIES = {
       // --- ATAJOS GRAMATICALES (10) ---
       {
         id: 'g1', cat: 'gramatica', impact: 'Top 1%',
-        fr: 'Passé Composé: Avoir vs. Être',
+        fr: 'Passé composé · avoir ou être',
         audioFr: 'J\'ai mangé. Je suis allé.',
-        oral: 'J\'ai mangé / Je suis allé(e)',
+        oral: 'J\'ai mangé / Je suis allé',
         es: 'Acción terminada en el pasado (14 verbos de movimiento + reflexivos usan ÊTRE)',
         phonetic: 'zhe man-zhe / zhö süi za-le',
         exampleFr: 'Hier, je suis sorti tôt et j\'ai visité le quartier.',
@@ -860,9 +860,9 @@ export const CATEGORIES = {
       },
       {
         id: 'g2', cat: 'gramatica', impact: 'Top 1%',
-        fr: 'Imparfait vs. Passé Composé',
+        fr: 'Imparfait ou passé composé',
         audioFr: 'Il faisait beau, alors j\'ai pris un café.',
-        oral: 'C\'était / Il faisait vs. J\'ai fait',
+        oral: 'C\'était / Il faisait ou J\'ai fait',
         es: 'Imparfait = escenario, clima, emoción, hábito. Passé Composé = evento puntual.',
         phonetic: 'se-te / il fö-ze',
         exampleFr: 'Il faisait beau et j\'étais fatigué, alors j\'ai pris un café.',
@@ -899,7 +899,7 @@ export const CATEGORIES = {
       },
       {
         id: 'g5', cat: 'gramatica', impact: 'Top 2%',
-        fr: 'C\'est vs. Il est',
+        fr: 'C\'est ou Il est',
         audioFr: 'C\'est un bon resto, il est super !',
         oral: 'C\'est génial / C\'est un ami',
         es: 'C\'est + artículo/nombre o comentario general. Il est + adjetivo/profesión sola.',
@@ -925,7 +925,7 @@ export const CATEGORIES = {
       },
       {
         id: 'g7', cat: 'gramatica', impact: 'Top 3%',
-        fr: 'Pour vs. Par (piège fréquent)',
+        fr: 'Pour ou Par (piège fréquent)',
         audioFr: 'Pour travailler. Par hasard.',
         oral: 'Pour travailler / Par hasard',
         es: 'Pour = objetivo, destinatario, duración prevista · Par = medio, lugar de paso, causa',
@@ -951,7 +951,7 @@ export const CATEGORIES = {
       },
       {
         id: 'g9', cat: 'gramatica', impact: 'Top 2%',
-        fr: 'Savoir vs. Connaître',
+        fr: 'Savoir ou Connaître',
         audioFr: 'Je sais où c\'est, je connais bien ce quartier.',
         oral: 'Je sais + verbe/phrase · Je connais + lieu/personne',
         es: 'Savoir = saber un dato o habilidad · Connaître = conocer un lugar, persona o cosa',
@@ -964,7 +964,7 @@ export const CATEGORIES = {
       },
       {
         id: 'g10', cat: 'gramatica', impact: 'Top 2%',
-        fr: 'C\'est bon vs. C\'est bien',
+        fr: 'C\'est bon ou C\'est bien',
         audioFr: 'Ce gâteau, c\'est bon ! Et ce quartier, c\'est bien !',
         oral: 'C\'est bon (goût / prêt) · C\'est bien (qualité / idée)',
         es: 'C\'est bon = rico (comida) o "ya está" · C\'est bien = está bien / buena idea / buena calidad',
@@ -1103,7 +1103,7 @@ export const CATEGORIES = {
         before: 'La France va me',
         after: '!',
         accepted: ['manquer'],
-        hint: 'Infinitif en -er (7 lettres)',
+        hint: 'Infinitif de 7 lettres',
         note: 'En français, la chose ou la personne qui nous manque est le sujet : « La France va me manquer ».'
       },
       {
@@ -1256,7 +1256,7 @@ export const CATEGORIES = {
               {
                 fr: 'Carrément ! En fait, je connais un petit bar sympa pas loin, par contre il y a souvent du monde.',
                 score: 2,
-                feedback: 'Excellent ! Tu combines « Carrément », « En fait » et « par contre » dans une phrase B1 très naturelle.'
+                feedback: 'Excellent ! Tu combines « Carrément », « En fait » et « par contre » dans une phrase très naturelle.'
               }
             ]
           },
@@ -1295,7 +1295,7 @@ export const CATEGORIES = {
               {
                 fr: 'Oui, jusqu\'à après.',
                 score: 0,
-                feedback: 'Ne traduis pas littéralement « hasta luego ». Dis toujours « À tout à l\'heure » (aujourd\'hui) ou « À plus tard ».'
+                feedback: 'Pour prendre congé, dis « À tout à l\'heure » (aujourd\'hui) ou « À plus tard ».'
               },
               {
                 fr: 'Ça marche, c\'est nickel ! À tout à l\'heure !',
@@ -1343,7 +1343,7 @@ export const CATEGORIES = {
               {
                 fr: 'Oui oui, merci.',
                 score: 1,
-                feedback: 'En niveau A2, on dit parfois « oui » sans être sûr à 100 %. Reformuler le point clé évite de rater son train !'
+                feedback: 'Au niveau A2, on dit parfois « oui » sans être sûr à 100 %. Reformuler le point clé évite de rater son train !'
               },
               {
                 fr: 'Quoi ? Je comprends pas.',
@@ -1353,7 +1353,7 @@ export const CATEGORIES = {
               {
                 fr: 'Pardon, si j\'ai bien compris, je ne dois pas changer de billet, juste aller voie G ?',
                 score: 2,
-                feedback: 'Réflexe B1 parfait ! « Si j\'ai bien compris... » confirme l\'information essentielle en toute sérénité.'
+                feedback: 'Réflexe parfait ! « Si j\'ai bien compris... » confirme l\'information essentielle en toute sérénité.'
               }
             ]
           }
@@ -1482,7 +1482,7 @@ export const CATEGORIES = {
       { focus: 'verbos', title: 'Politesse fluide (Je pourrais / Il faudrait)', challenge: 'Formule une demande ou une suggestion au conditionnel : « Excusez-moi, est-ce que je pourrais... ? » ou « Il faudrait... ».' },
       { focus: 'supervivencia', title: 'Confirmer sans stress (« Si j\'ai bien compris... »)', challenge: 'Après avoir écouté un audio ou un interlocuteur, reformule le point clé en commençant par « Si j\'ai bien compris... ».' },
       { focus: 'gramatica', title: 'Distingue « Savoir » et « Connaître » sans hésiter', challenge: 'Invente à voix haute 2 phrases avec « je connais + lieu/personne » et 2 phrases avec « je sais + verbe/où/si ».' },
-      { focus: 'oral', title: 'Session Shadowing à vitesse réelle (1.0x)', challenge: 'Choisis une histoire dans Lecture & Audio, active le mode Shadowing et répète les 6 phrases en imitant le rythme et les liaisons.' }
+      { focus: 'oral', title: 'Répétition à vitesse réelle (1,0×)', challenge: 'Choisis une histoire dans Lecture & Audio, active le mode Répétition et répète les phrases en imitant le rythme et les liaisons.' }
     ];
 
     // =========================================================================
@@ -1508,7 +1508,7 @@ export const CATEGORIES = {
     // =========================================================================
     export const LISTENING_STORIES = [
       {
-        id: 'rl1',
+        id: 'rl1', month: 1,
         title: 'Un matin à la boulangerie du quartier',
         category: 'Vie quotidienne · A2',
         durationLabel: '~45 s',
@@ -1547,7 +1547,7 @@ export const CATEGORIES = {
         ]
       },
       {
-        id: 'rl2',
+        id: 'rl2', month: 1,
         title: 'Message vocal : On se voit ce soir ?',
         category: 'Oral rapide · A2+',
         durationLabel: '~50 s',
@@ -1586,7 +1586,7 @@ export const CATEGORIES = {
         ]
       },
       {
-        id: 'rl3',
+        id: 'rl3', month: 2,
         title: 'Annonce SNCF : Retard et correspondance',
         category: 'Transports · Essentiel',
         durationLabel: '~45 s',
@@ -1594,7 +1594,7 @@ export const CATEGORIES = {
         lines: [
           { fr: 'Mesdames, messieurs, votre attention s\'il vous plaît.', es: 'Señoras y señores, su atención por favor.', oralNote: 'Formule standard de toutes les annonces en gare.' },
           { fr: 'En raison d\'un incident technique sur la voie, le TGV numéro 6215 à destination de Lyon aura environ quinze minutes de retard.', es: 'Debido a un incidente técnico en la vía, el TGV número 6215 con destino a Lyon tendrá unos quince minutos de retraso.', oralNote: '« en raison de » = à cause de (registre formel). « environ » = à peu près.' },
-          { fr: 'Le départ, initialement prévu à 14h10, est désormais annoncé à 14h25, quai numéro 7.', es: 'La salida, inicialmente prevista a las 14:10, se anuncia ahora a las 14:25, andén número 7.', oralNote: '« quai » se prononce « ke ». « désormais » = à partir de maintenant.' },
+          { fr: 'Le départ, initialement prévu à 14h10, est désormais annoncé à 14h25, quai numéro 7.', es: 'La salida, inicialmente prevista a las 14:10, se anuncia ahora a las 14:25, andén número 7.', oralNote: '« désormais » = à partir de maintenant.' },
           { fr: 'Pour les voyageurs qui ont une correspondance à Lyon Part-Dieu, ne vous inquiétez pas : le train suivant vous attendra voie C.', es: 'Para los viajeros que tienen una conexión en Lyon Part-Dieu, no se preocupen: el tren siguiente les esperará en la vía C.', oralNote: '« correspondance » = changement de train ou de métro.' },
           { fr: 'Nous vous rappelons qu\'il faut étiqueter vos bagages et ne jamais les laisser sans surveillance.', es: 'Les recordamos que hay que etiquetar su equipaje y no dejarlo nunca sin vigilancia.', oralNote: '« sans surveillance » = laissé seul sans personne.' },
           { fr: 'La SNCF vous remercie pour votre compréhension et vous souhaite un bon voyage.', es: 'La SNCF les agradece su comprensión y les desea un buen viaje.', oralNote: 'On dit toujours « remercier pour » (ou « remercier de »).' }
@@ -1625,7 +1625,7 @@ export const CATEGORIES = {
         ]
       },
       {
-        id: 'rl4',
+        id: 'rl4', month: 2,
         title: 'Au restaurant : Commander comme un local',
         category: 'Café & Resto · A2+',
         durationLabel: '~50 s',
@@ -1635,7 +1635,7 @@ export const CATEGORIES = {
           { fr: 'Bonsoir ! En fait, on est prêts. Pour moi, ce sera le plat du jour, s\'il vous plaît.', es: '¡Buenas noches! De hecho, estamos listos. Para mí será el plato del día, por favor.', oralNote: '« Pour moi, ce sera... » est la formule la plus élégante pour commander.' },
           { fr: 'Très bon choix ! Aujourd\'hui c\'est du saumon grillé avec des légumes de saison. Et comme boisson ?', es: '¡Muy buena elección! Hoy es salmón a la plancha con verduras de temporada. ¿Y de bebida?', oralNote: '« de saison » = frais selon la saison actuelle.' },
           { fr: 'Est-ce qu\'on pourrait avoir une carafe d\'eau fraîche et un verre de vin blanc, plutôt sec ?', es: '¿Podríamos tener una jarra de agua fresca y una copa de vino blanco, más bien seco?', oralNote: '« carafe d\'eau » = eau gratuite du robinet. « plutôt » = de préférence.' },
-          { fr: 'Bien sûr, je vous apporte ça tout de suite. Vous souhaitez un café ou un dessert après ?', es: 'Claro, se lo traigo enseguida. ¿Desean un café o un postre después?', oralNote: 'À l\'oral, « tout de suite » se prononce souvent « tut-süit ».' },
+          { fr: 'Bien sûr, je vous apporte ça tout de suite. Vous souhaitez un café ou un dessert après ?', es: 'Claro, se lo traigo enseguida. ¿Desean un café o un postre después?', oralNote: 'À l\'oral, on entend souvent « tout de suite » sans la voyelle de « de ».' },
           { fr: 'On verra plus tard, merci beaucoup ! Ah, et on pourra payer séparément si c\'est possible ?', es: 'Ya veremos luego, ¡muchas gracias! Ah, ¿y podremos pagar por separado si es posible?', oralNote: '« On verra » = on décidera plus tard. « Payer séparément » = chacun sa part.' }
         ],
         glossary: [
@@ -1664,7 +1664,7 @@ export const CATEGORIES = {
         ]
       },
       {
-        id: 'rl5',
+        id: 'rl5', month: 3,
         title: 'Objectif 6 mois : Parler français naturellement',
         category: 'Parcours B1 · Immersion',
         durationLabel: '~55 s',
@@ -1703,7 +1703,7 @@ export const CATEGORIES = {
         ]
       },
       {
-        id: 'rl6',
+        id: 'rl6', month: 3,
         title: 'Petit souci d\'appartement : Appeler le propriétaire',
         category: 'Démarches & Logement · B1',
         durationLabel: '~50 s',
@@ -1739,6 +1739,64 @@ export const CATEGORIES = {
             opts: ['Appeler lui-même un technicien ce soir', 'Laisser les clés chez la gardienne', 'Attendre la semaine prochaine'],
             ans: 1
           }
+        ]
+      },
+      {
+        id: 'rl7', month: 4, title: 'Un dîner chez nous ?',
+        category: 'Vie sociale · B1+', durationLabel: '~35 s',
+        summary: 'Comparer deux idées et proposer une solution.',
+        challenge: 'Invite un ami en 30 secondes. Présente un avantage, puis une réserve avec « par contre ». Propose un compromis.',
+        lines: [
+          { fr: "Franchement, ça me ferait plaisir de vous voir samedi, mais le resto, ça commence à faire cher.", es: "La verdad, me encantaría veros el sábado, pero salir a cenar ya empieza a resultar caro.", oralNote: "Ça commence à faire cher." },
+          { fr: "Chez nous, par contre, on peut prendre le temps de discuter.", es: "En casa, en cambio, podemos tomarnos el tiempo de charlar.", oralNote: "Par contre, chez nous…" },
+          { fr: "Le souci, c’est que la dernière fois, j’ai passé la soirée à faire la cuisine.", es: "El problema es que la última vez me pasé la noche cocinando.", oralNote: "Le souci, c’est que…" },
+          { fr: "Alors, si chacun apporte un plat, moi, je veux bien m’occuper du dessert.", es: "Así que, si cada uno trae un plato, yo me encargo del postre con gusto.", oralNote: "Je veux bien…" },
+          { fr: "Et s’il fait beau, on peut même manger dehors, sur la terrasse.", es: "Y si hace buen tiempo, hasta podemos comer fuera, en la terraza.", oralNote: "S’il fait beau…" }
+        ],
+        glossary: [{ term: 'je veux bien', meaning: 'con gusto' }, { term: 'par contre', meaning: 'en cambio' }],
+        questions: [
+          { q: "Pourquoi éviter le resto ?", opts: ["Pour le prix", "Pour le bruit", "Pour le service"], ans: 0, line: 0 },
+          { q: "Pourquoi demander un plat à chacun ?", opts: ["Pour manger dehors", "Pour finir plus tôt", "Pour avoir le temps de discuter"], ans: 2, line: 2 },
+          { q: "Qu’est-ce qui dépend du temps ?", opts: ["Le choix du dessert", "Le dîner sur la terrasse", "Le prix du repas"], ans: 1, line: 4 }
+        ]
+      },
+      {
+        id: 'rl8', month: 5, title: 'On se retrouve où, du coup ?',
+        category: 'Message vocal · B1+ → B2', durationLabel: '~30 s',
+        summary: 'Comprendre un changement de programme à la dernière minute.',
+        challenge: 'Réécoute à vitesse normale, puis à 1,15×. Répète la correction sans lire. Laisse ensuite un message de 20 secondes avec le lieu et l’heure.',
+        lines: [
+          { fr: "Dis, pour ce soir, j’viens de voir ton message, là.", es: "Oye, acabo de ver tu mensaje sobre lo de esta noche.", oralNote: "J’viens de voir…" },
+          { fr: "J’pensais qu’on se retrouvait devant la gare, mais en fait, y a des travaux.", es: "Creía que habíamos quedado delante de la estación, pero resulta que hay obras.", oralNote: "Y a des travaux." },
+          { fr: "Du coup, attends-moi plutôt à la sortie du métro, côté marché.", es: "Así que mejor espérame a la salida del metro, del lado del mercado.", oralNote: "Du coup, attends-moi…" },
+          { fr: "J’y serai vers sept heures… enfin, sept heures et demie, le temps de passer à la pharmacie.", es: "Estaré allí sobre las siete… bueno, las siete y media, que tengo que pasar por la farmacia.", oralNote: "Enfin, sept heures et demie." },
+          { fr: "Si jamais t’es déjà sur place, va prendre un café, j’te rejoins là-bas.", es: "Si ya estás por allí, ve a tomarte un café y voy a buscarte allí.", oralNote: "Si jamais t’es déjà sur place…" }
+        ],
+        glossary: [{ term: 'enfin', meaning: 'bueno, mejor dicho' }, { term: 'sur place', meaning: 'en el lugar' }],
+        questions: [
+          { q: "Où faut-il attendre en principe ?", opts: ["Devant la gare", "À la sortie du métro", "À la pharmacie"], ans: 1, line: 2 },
+          { q: "Quelle heure faut-il retenir ?", opts: ["Sept heures et demie", "Sept heures", "Six heures et demie"], ans: 0, line: 3 },
+          { q: "Dans quel cas aller au café ?", opts: ["Si le marché est fermé", "Si le métro est en retard", "Si on est déjà sur place"], ans: 2, line: 4 }
+        ]
+      },
+      {
+        id: 'rl9', month: 6, title: 'Un billet à quelle condition ?',
+        category: 'Négociation · B2', durationLabel: '~40 s',
+        summary: 'Au téléphone, comprendre une proposition et négocier une autre solution.',
+        challenge: 'Joue le rôle de la personne au guichet. En 45 secondes, reformule les deux contraintes, propose une solution et demande une confirmation.',
+        lines: [
+          { fr: "Bonjour, je vous rappelle au sujet du train de demain qui vient d’être annulé.", es: "Buenos días, vuelvo a llamar por el tren de mañana que acaban de cancelar.", oralNote: "Au sujet du train…" },
+          { fr: "Si j’ai bien compris, vous me proposez un départ plus tôt, sans frais.", es: "Si lo he entendido bien, me ofrecen salir antes sin coste adicional.", oralNote: "Si j’ai bien compris…" },
+          { fr: "Sur le principe, ça me va, sauf que le premier métro arrive après le départ du train.", es: "En principio me parece bien, salvo que el primer metro llega después de que salga el tren.", oralNote: "Ça me va, sauf que…" },
+          { fr: "À moins que vous puissiez prendre en charge le taxi, je préfère partir ce soir.", es: "A menos que puedan hacerse cargo del taxi, prefiero salir esta noche.", oralNote: "À moins que vous puissiez…" },
+          { fr: "Encore faudrait-il que le billet soit valable ce soir, ce qui n’est pas clair sur votre site.", es: "Aunque para eso el billete tendría que ser válido esta noche, algo que no queda claro en su página.", oralNote: "Encore faudrait-il que…" },
+          { fr: "Vous pourriez me le confirmer par écrit avant que je change ma réservation ?", es: "¿Podrían confirmármelo por escrito antes de que cambie mi reserva?", oralNote: "Me le confirmer par écrit." }
+        ],
+        glossary: [{ term: 'à moins que', meaning: 'a menos que' }, { term: 'prendre en charge', meaning: 'hacerse cargo de' }],
+        questions: [
+          { q: "Pourquoi le départ proposé pose-t-il problème ?", opts: ["Le billet est trop cher", "Le train est complet", "Le métro arrive trop tard"], ans: 2, line: 2 },
+          { q: "Dans quel cas le départ du matin reste-t-il possible ?", opts: ["Si le billet est valable ce soir", "Si la compagnie paie le taxi", "Si le départ est gratuit"], ans: 1, line: 3 },
+          { q: "Que faut-il confirmer par écrit ?", opts: ["La possibilité de voyager ce soir avec ce billet", "Le prix du taxi", "L’heure du premier métro"], ans: 0, line: 4 }
         ]
       }
     ];

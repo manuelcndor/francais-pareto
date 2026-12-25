@@ -142,18 +142,21 @@ test('roleplay scenarios: every turn has a natural (score=2) option and non-empt
 
 test('lexicon: 100% of clickable French tokens resolve and provide >= 2 authentic bilingual examples', () => {
   const texts = [];
-  for (const c of CARDS) texts.push(c.fr, c.audioFr || '', c.oral, c.exampleFr, c.example2Fr || '');
-  for (const e of EXERCISES) texts.push(e.promptEs, e.answer || '', e.before || '', e.after || '');
+  for (const c of CARDS) texts.push(c.fr, c.audioFr || '', c.oral, c.exampleFr, c.example2Fr || '', c.tip);
+  for (const e of EXERCISES) {
+    texts.push(e.promptEs, e.answer, e.before, e.after, e.note, e.hint);
+    for (const answer of e.accepted || []) texts.push(joinClozeSentence(e.before, answer, e.after));
+  }
   for (const s of SCENARIOS) {
     texts.push(s.title, s.context);
     for (const t of s.turns) {
       texts.push(t.npcFr, t.npcOral);
-      for (const o of t.options) texts.push(o.fr);
+      for (const o of t.options) texts.push(o.fr, o.feedback);
     }
   }
   for (const st of LISTENING_STORIES) {
     texts.push(st.title, st.summary);
-    for (const l of st.lines) texts.push(l.fr);
+    for (const l of st.lines) texts.push(l.fr, l.oralNote);
     for (const q of st.questions) texts.push(q.q, ...q.opts);
   }
   for (const m of DAILY_MISSIONS) texts.push(m.title, m.challenge);
@@ -162,20 +165,27 @@ test('lexicon: 100% of clickable French tokens resolve and provide >= 2 authenti
 
   const missing = new Set();
   const under2 = new Map();
+  const checked = new Set();
   let clickableCount = 0;
 
   for (const txt of texts) {
     if (!txt) continue;
     const html = renderInteractiveFr(txt);
+    // The renderer leaves unknown words as plain text, so checking links alone misses them.
+    const plain = unescapeHtml(html.replace(/<span[^>]*>.*?<\/span>/g, ''));
+    assert.doesNotMatch(plain, /\p{L}/u, `Unlinked text in "${txt}": ${plain}`);
     for (const match of html.matchAll(/data-lex="([^"]+)"/g)) {
       clickableCount += 1;
       const key = unescapeHtml(match[1]).toLowerCase();
+      if (checked.has(key)) continue;
+      checked.add(key);
       const hit = lookupLexicalItem(key);
       if (!hit) {
         missing.add(key);
       } else {
         const examples = getExamplesForLexicalItem(key);
-        if (examples.length < 2) {
+        assert.ok(examples.every(ex => ex.es?.trim() && ex.es !== ex.fr), key);
+        if (new Set(examples.map(ex => ex.fr)).size < 2) {
           under2.set(key, examples.length);
         }
       }

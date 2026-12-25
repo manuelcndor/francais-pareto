@@ -1,3 +1,4 @@
+import { DEFAULT_COURSE_DAYS, MAX_COURSE_DAYS, computeNextSchedule, formatScheduleLabel, getCurrentPhase, isRetry, retriesFor, isQuizComplete, suggestStory } from './study.js';
 import {
   CATEGORIES,
   SIX_MONTH_PHASES,
@@ -55,8 +56,6 @@ import {
 const LOCAL_STATE_KEY = 'parlez_study_state_v2';
 const THEME_STORAGE_KEY = 'parlez_theme_v1';
 const SPEED_STEPS = [0.7, 0.85, 1.0, 1.15];
-const MAX_COURSE_DAYS = 365;
-const DEFAULT_COURSE_DAYS = 180;
 
 // ============================================================================
 // LUCIDE SVG ICONS (1.6px-1.8px STROKE, ZERO EMOJIS)
@@ -99,69 +98,6 @@ function calendarDayDiff(fromDateKey, toDateKey) {
   return Math.round((t2 - t1) / 86400000);
 }
 
-/**
- * Pure spaced-repetition schedule calculation shared by grade button labels and rateCard().
- * Tuned for a 6-month (180-day) mastery horizon: intervals grow up to 60–90 days.
- * Mastery requires at least 2 successful reps AND an interval >= 3 days.
- */
-export function computeNextSchedule(cardMeta, quality, now = Date.now()) {
-  const base = {
-    reps: 0,
-    interval: 0,
-    ease: 2.5,
-    dueTs: 0,
-    mastered: false,
-    lapses: 0,
-    ...(cardMeta || {})
-  };
-  const s = { ...base };
-  const dayMs = 86400000;
-  const q = Number(quality);
-
-  if (q === 1) {
-    s.reps = 0;
-    s.interval = 0;
-    s.ease = Math.max(1.3, Number(((s.ease || 2.5) - 0.2).toFixed(2)));
-    s.lapses = (s.lapses || 0) + 1;
-    s.dueTs = now + 2 * 60 * 1000;
-    s.mastered = false;
-  } else if (q === 2) {
-    s.reps = Math.max(1, s.reps || 0);
-    s.interval = s.interval > 0 ? Math.min(45, Math.max(1, Math.round(s.interval * 1.2))) : 1;
-    s.ease = Math.max(1.3, Number(((s.ease || 2.5) - 0.15).toFixed(2)));
-    s.dueTs = now + s.interval * dayMs;
-    s.mastered = s.reps >= 2 && s.interval >= 3;
-  } else if (q === 3) {
-    s.reps = (s.reps || 0) + 1;
-    if (s.reps === 1) s.interval = 1;
-    else if (s.reps === 2) s.interval = 3;
-    else s.interval = Math.min(60, Math.round((s.interval || 3) * (s.ease || 2.5)));
-    s.ease = Number((s.ease || 2.5).toFixed(2));
-    s.dueTs = now + s.interval * dayMs;
-    s.mastered = s.reps >= 2 && s.interval >= 3;
-  } else {
-    s.reps = (s.reps || 0) + 1;
-    if (s.reps === 1) {
-      s.interval = 3;
-    } else {
-      const scaled = Math.round(Math.max(2, s.interval || 2) * ((s.ease || 2.5) + 0.3));
-      s.interval = Math.min(90, Math.max((s.interval || 2) + 2, scaled));
-    }
-    s.ease = Math.min(3.0, Number(((s.ease || 2.5) + 0.1).toFixed(2)));
-    s.dueTs = now + s.interval * dayMs;
-    s.mastered = s.reps >= 2 && s.interval >= 3;
-  }
-
-  s.updatedAt = new Date(now).toISOString();
-  return s;
-}
-
-export function formatScheduleLabel(nextMeta, quality) {
-  if (Number(quality) === 1) return '2 min';
-  const days = Math.max(1, Math.round(Number(nextMeta?.interval) || 1));
-  return days === 1 ? '1 jour' : `${days} jours`;
-}
-
 function getCardAudioFr(card) {
   return String((card && (card.audioFr || card.fr)) || '').trim();
 }
@@ -182,13 +118,6 @@ function getCardOralAudioFr(card) {
     .replace(/\s+/g, ' ')
     .replace(/^[,.\s]+|[,.\s]+$/g, '')
     .trim();
-}
-
-function getCurrentPhase(dayNum, totalDays) {
-  const total = Math.max(3, Number(totalDays) || DEFAULT_COURSE_DAYS);
-  const ratio = Math.min(0.999, Math.max(0, (Math.max(1, dayNum) - 1) / total));
-  const idx = Math.min(SIX_MONTH_PHASES.length - 1, Math.floor(ratio * SIX_MONTH_PHASES.length));
-  return SIX_MONTH_PHASES[idx] || SIX_MONTH_PHASES[0];
 }
 
 // ============================================================================
@@ -240,7 +169,7 @@ function loadLocalState() {
       daysLeft: upgradedDays,
       courseHorizon: '6m',
       dailyMinutes: Number.isFinite(Number(parsed.dailyMinutes)) ? Math.min(120, Math.max(15, Math.round(Number(parsed.dailyMinutes)))) : base.dailyMinutes,
-      currentDay: Number.isFinite(Number(parsed.currentDay)) ? Math.min(MAX_COURSE_DAYS, Math.max(1, Math.round(Number(parsed.currentDay)))) : base.currentDay,
+      currentDay: Number.isFinite(Number(parsed.currentDay)) ? Math.min(upgradedDays, Math.max(1, Math.round(Number(parsed.currentDay)))) : base.currentDay,
       speechRate: Number.isFinite(Number(parsed.speechRate)) ? Math.min(1.5, Math.max(0.55, Number(parsed.speechRate))) : base.speechRate,
       voiceName: typeof parsed.voiceName === 'string' ? parsed.voiceName : '',
       streak: Number.isFinite(Number(parsed.streak)) ? Math.max(1, Math.round(Number(parsed.streak))) : 1,
@@ -321,7 +250,7 @@ let lastAuthRenderKey = '';
 let srsQueue = [];
 let srsHiddenNewCount = 0;
 let srsExtraNewUnlocked = 0;
-let srsIndex = 0;
+let retryTimer;
 let srsFlipped = false;
 let srsSessionDone = 0;
 let isRatingCard = false;
@@ -409,7 +338,7 @@ function shuffle(arr) {
 
 function formatRateLabel(rate) {
   const num = Number(rate) || 1.0;
-  return `${num.toFixed(2).replace(/0$/, '').replace(/\.$/, '.0')}x`;
+  return `${num.toFixed(2).replace(/0$/, '').replace('.', ',')}×`;
 }
 
 function audioBtnHtml(text, label, slow) {
@@ -508,7 +437,7 @@ function openLexPopover(targetEl, rawTerm) {
             <div class="lex-example-row">
               <div style="flex:1;min-width:0;">
                 <div class="lex-example-fr">${highlightLexTerm(ex.fr, rawTerm)}</div>
-                <div class="lex-example-es">${esc(ex.es)}</div>
+                <div class="lex-example-es" lang="es">${esc(ex.es)}</div>
               </div>
               <button type="button" class="lex-ex-audio" data-speak-ex="${esc(ex.fr)}" aria-label="Écouter l'exemple ${idx + 1}" title="Écouter l'exemple">${ICONS.volume}</button>
             </div>
@@ -535,7 +464,7 @@ function openLexPopover(targetEl, rawTerm) {
         <button type="button" class="lex-popover-close" aria-label="Fermer">×</button>
       </div>
     </div>
-    <div class="lex-popover-es">${esc(entry.es)}</div>
+    <div class="lex-popover-es" lang="es">${esc(entry.es)}</div>
     ${entry.note ? `<div class="lex-popover-note">${esc(entry.note)}</div>` : ''}
     ${examplesHtml}
   `;
@@ -731,7 +660,7 @@ function updateListeningConsoleTextOnly() {
   if (audioStatus.state === 'loading') {
     subEl.textContent = `Génération audio avec ${engineLabel}...`;
   } else if (rlShadowPause) {
-    subEl.textContent = `${engineLabel} · Shadowing actif (pause dynamique après chaque phrase)`;
+    subEl.textContent = `${engineLabel} · Pause après chaque phrase`;
   } else {
     subEl.textContent = `${engineLabel} · Espace pause · ←/→ phrase · R répéter`;
   }
@@ -758,9 +687,15 @@ function syncListeningPlaybackUI(scrollToActive = false) {
   const nextBtn = document.getElementById('rl-next-btn');
   if (nextBtn) nextBtn.disabled = rlActiveLineIdx >= story.lines.length - 1;
   const loopBtn = document.getElementById('rl-loop-btn');
-  if (loopBtn) loopBtn.classList.toggle('active', rlLoopLine);
+  if (loopBtn) {
+    loopBtn.classList.toggle('active', rlLoopLine);
+    loopBtn.setAttribute('aria-pressed', String(rlLoopLine));
+  }
   const shadowBtn = document.getElementById('rl-shadow-btn');
-  if (shadowBtn) shadowBtn.classList.toggle('active', rlShadowPause);
+  if (shadowBtn) {
+    shadowBtn.classList.toggle('active', rlShadowPause);
+    shadowBtn.setAttribute('aria-pressed', String(rlShadowPause));
+  }
 
   // Speed pills
   document.querySelectorAll('.rl-speed-btn').forEach((btn) => {
@@ -1190,7 +1125,7 @@ function initAuthSubscription() {
         } else if (profile) {
           state.daysLeft = profile.daysLeft ?? state.daysLeft;
           state.dailyMinutes = profile.dailyMinutes ?? state.dailyMinutes;
-          state.currentDay = profile.currentDay ?? state.currentDay;
+          state.currentDay = Math.min(state.daysLeft, profile.currentDay ?? state.currentDay);
           state.speechRate = profile.speechRate ?? state.speechRate;
           state.voiceName = profile.voiceName ?? '';
           state.streak = profile.streak ?? state.streak;
@@ -1207,7 +1142,8 @@ function initAuthSubscription() {
       },
       onSrs: (srsMap) => {
         if (myGen !== cloudSyncGen || isResetting) return;
-        if (!mergedInit.srs) {
+        const initialSnapshot = !mergedInit.srs;
+        if (initialSnapshot) {
           mergedInit.srs = true;
           const res = mergeGuestWithCloudState(state, { srs: srsMap });
           state = { ...state, ...res.mergedState };
@@ -1226,7 +1162,7 @@ function initAuthSubscription() {
           state.srs = nextSrs;
           saveLocalState();
         }
-        if (state.tab === 'srs' && srsQueue.length === 0) initSrsQueue();
+        if (state.tab === 'srs' && initialSnapshot) initSrsQueue();
         safeReconcileRender();
       },
       onActivities: (logs) => {
@@ -1502,8 +1438,8 @@ function getDueCards(filterCat) {
   }).sort((a, b) => {
     const sa = getCardSRS(a.id);
     const sb = getCardSRS(b.id);
-    const aLapsed = (sa.lapses || 0) > 0 && sa.reps === 0;
-    const bLapsed = (sb.lapses || 0) > 0 && sb.reps === 0;
+    const aLapsed = isRetry(sa);
+    const bLapsed = isRetry(sb);
     if (aLapsed && !bLapsed) return -1;
     if (!aLapsed && bLapsed) return 1;
 
@@ -1530,7 +1466,7 @@ function initSrsQueue(extraNew = 0) {
 
   for (const c of allDue) {
     const s = getCardSRS(c.id);
-    const isReviewOrLapse = s.reps > 0 || (s.lapses || 0) > 0;
+    const isReviewOrLapse = s.reps > 0 || isRetry(s);
     if (isReviewOrLapse) reviewsAndLapses.push(c);
     else newCards.push(c);
   }
@@ -1538,7 +1474,6 @@ function initSrsQueue(extraNew = 0) {
   const keptNew = newCards.slice(0, dailyNewLimit);
   srsHiddenNewCount = Math.max(0, newCards.length - keptNew.length);
   srsQueue = [...reviewsAndLapses, ...keptNew];
-  srsIndex = 0;
   srsFlipped = false;
 }
 
@@ -1565,7 +1500,7 @@ function rateCard(cardId, quality) {
     // Only count successful recall (q >= 2) toward daily SRS completion
     if (Number(quality) >= 2) {
       srsSessionDone += 1;
-      if (srsSessionDone >= 5) {
+      if (srsSessionDone >= 5 && !state.completedDays[state.currentDay]?.srs) {
         markDayTask('srs', true);
       }
     }
@@ -1575,33 +1510,22 @@ function rateCard(cardId, quality) {
       saveSrsReviewDoc(auth.currentUser.uid, cardId, nextMeta).catch(() => {});
     }
 
-    if (Number(quality) === 1) {
-      // Keep failed card in queue even when length === 1 so learner must recall it
-      if (srsQueue.length > 1) {
-        const [curr] = srsQueue.splice(srsIndex, 1);
-        const insertAt = Math.min(srsQueue.length, srsIndex + 2);
-        srsQueue.splice(insertAt, 0, curr);
-        if (srsIndex >= srsQueue.length) srsIndex = 0;
-      }
-    } else {
-      srsQueue.splice(srsIndex, 1);
-      if (srsIndex >= srsQueue.length) srsIndex = 0;
-    }
-
+    srsQueue.shift();
     srsFlipped = false;
     render();
 
     // In Listening-First mode, automatically play the next card's audio prompt
-    if (state.srsMode === 'listen' && srsQueue[srsIndex]) {
-      speakFr(getCardAudioFr(srsQueue[srsIndex]));
+    if (state.srsMode === 'listen' && srsQueue[0]) {
+      speakFr(getCardAudioFr(srsQueue[0]));
     }
   } finally {
     isRatingCard = false;
   }
 }
 
-function computeMetrics() {
+function computeMetrics(now = Date.now()) {
   const totalCards = CARDS.length;
+  const dueByCat = { all: 0 };
   let masteredCount = 0;
   const byCat = {};
   Object.keys(CATEGORIES).forEach((k) => {
@@ -1611,30 +1535,23 @@ function computeMetrics() {
   CARDS.forEach((c) => {
     if (!byCat[c.cat]) byCat[c.cat] = { total: 0, mastered: 0 };
     byCat[c.cat].total += 1;
+    if (getCardSRS(c.id).dueTs <= now) {
+      dueByCat.all++;
+      dueByCat[c.cat] = (dueByCat[c.cat] || 0) + 1;
+    }
     if (getCardSRS(c.id).mastered) {
       masteredCount += 1;
       byCat[c.cat].mastered += 1;
     }
   });
 
-  let paretoUnlock = 0;
-  Object.keys(CATEGORIES).forEach((k) => {
-    const ratio = byCat[k].total ? byCat[k].mastered / byCat[k].total : 0;
-    paretoUnlock += ratio * CATEGORIES[k].weight;
-  });
-
-  const exRatio = EXERCISES.length ? Object.keys(state.completedExercises).length / EXERCISES.length : 0;
-  const rpRatio = SCENARIOS.length ? Object.keys(state.completedScenarios).length / SCENARIOS.length : 0;
-  const rlRatio = LISTENING_STORIES.length ? Object.keys(state.completedListening).length / LISTENING_STORIES.length : 0;
-  const estimatedCoverage = Math.min(90, Math.round(30 + paretoUnlock * 0.36 + rlRatio * 10 + exRatio * 7 + rpRatio * 7));
-  const cardsPerDay = Math.max(3, Math.ceil((totalCards - masteredCount) / Math.max(1, state.daysLeft)));
+  const cardsPerDay = Math.max(3, Math.ceil((totalCards - masteredCount) / Math.max(1, state.daysLeft - state.currentDay + 1)));
 
   return {
     totalCards,
     masteredCount,
-    dueCount: getDueCards('all').length,
+    dueByCat,
     byCat,
-    estimatedCoverage,
     cardsPerDay
   };
 }
@@ -1658,7 +1575,7 @@ function renderChrome() {
   const dayPill = document.getElementById('nav-day-pill');
   if (dayPill) dayPill.textContent = `J${state.currentDay}`;
   const duePill = document.getElementById('nav-due-pill');
-  if (duePill) duePill.textContent = String(m.dueCount);
+  if (duePill) duePill.textContent = String(m.dueByCat.all);
   const audioPill = document.getElementById('nav-audio-pill');
   if (audioPill) audioPill.textContent = `${Object.keys(state.completedListening).length}/${LISTENING_STORIES.length}`;
 
@@ -1676,7 +1593,7 @@ function renderChrome() {
   const gActive = isGeminiTtsActive();
   const badgeEl = document.getElementById('voice-engine-badge');
   if (badgeEl) {
-    badgeEl.textContent = gActive ? gCfg.voice : 'Off';
+    badgeEl.textContent = gActive ? gCfg.voice : 'Inactive';
     badgeEl.classList.toggle('active', gActive);
   }
   const mobVoiceLbl = document.getElementById('mobile-voice-label');
@@ -1770,13 +1687,14 @@ function renderChrome() {
 function renderSprintView() {
   const m = computeMetrics();
   const phase = getCurrentPhase(state.currentDay, state.daysLeft);
+  const suggested = suggestStory(LISTENING_STORIES, phase.month, state.completedListening);
   const mission = DAILY_MISSIONS[(state.currentDay - 1) % DAILY_MISSIONS.length];
   const dayTasks = state.completedDays[state.currentDay] || { listening: false, srs: false, builder: false, mission: false };
   const tasksDone = [dayTasks.listening, dayTasks.srs, dayTasks.builder, dayTasks.mission].filter(Boolean).length;
   const todayKey = safeLocalDateKey();
   const todayBuilderCount = Number((state.dailyBuilderLog && state.dailyBuilderLog[todayKey]) || 0);
 
-  const progressPct = Math.min(100, Math.round(((m.estimatedCoverage - 30) / 50) * 100));
+  const progressPct = Math.round(100 * m.masteredCount / m.totalCards);
 
   return `
     <div class="stack-lg">
@@ -1794,11 +1712,11 @@ function renderSprintView() {
         <!-- Quiet Inline Progress Strip -->
         <div class="stack-xs" style="padding-top:8px;">
           <div class="row-between text-xs">
-            <span class="body-text">Maîtrise orale estimée : <strong class="mono">${m.estimatedCoverage}%</strong> <span class="muted">(objectif Pareto 80 %)</span></span>
-            <span class="mono muted">${Object.keys(state.completedListening).length}/${LISTENING_STORIES.length} audios · ${m.masteredCount}/${m.totalCards} maîtrisées · série ${state.streak}j</span>
+            <span class="body-text">Cartes maîtrisées · <strong class="mono">${progressPct} %</strong></span>
+            <span class="mono muted">${Object.keys(state.completedListening).length}/${LISTENING_STORIES.length} audios · ${m.masteredCount}/${m.totalCards} cartes · série ${state.streak}j</span>
           </div>
           <div class="hairline-progress">
-            <div class="hairline-progress-fill" style="width:${Math.max(4, progressPct)}%;"></div>
+            <div class="hairline-progress-fill" style="width:${progressPct}%;"></div>
           </div>
         </div>
       </header>
@@ -1851,10 +1769,10 @@ function renderSprintView() {
               <input type="checkbox" class="day-task-cb ruled-check" data-task="listening" ${dayTasks.listening ? 'checked' : ''} />
               <div class="stack-xs" style="gap:2px;">
                 <span class="ruled-title">Lecture &amp; Audio en français</span>
-                <span class="text-xs muted">Écoute d’abord sans texte, puis lis en français et répète en mode Shadowing.</span>
+                <span class="text-xs muted">${suggested ? esc(suggested.title) + ' · ' : ''}Écoute sans texte, puis lis et répète à voix haute.</span>
               </div>
             </label>
-            <button type="button" class="jump-tab-btn btn btn-primary btn-sm" data-goto="listening">Écouter</button>
+            <button type="button" class="jump-tab-btn btn btn-primary btn-sm" data-goto="listening" data-story="${suggested?.id || activeStoryId}">Écouter</button>
           </div>
 
           <div class="ruled-row ${dayTasks.srs ? 'done' : ''}">
@@ -1951,32 +1869,35 @@ function renderListeningView() {
   return `
     <div class="stack-lg">
       <header class="stack-xs">
-        <span class="eyebrow">Lecture &amp; Audio · ${LISTENING_STORIES.length} histoires réelles</span>
+        <span class="eyebrow">Lecture &amp; Audio · ${esc(story.category)}</span>
         <h1 class="display-title">${renderInteractiveFr(story.title)}</h1>
         <p style="margin:0;" class="text-sm muted">${renderInteractiveFr(story.summary)}</p>
       </header>
 
       <!-- Story Picker -->
-      <div class="track-selector">
+      <details class="track-picker">
+        <summary>Choisir une histoire · ${LISTENING_STORIES.length} au choix</summary>
+        <div class="track-selector">
         ${LISTENING_STORIES.map((st, idx) => {
           const active = st.id === story.id;
           const best = state.completedListening[st.id];
           return `
-            <button type="button" class="rl-select-btn track-btn ${active ? 'active' : ''}" data-id="${esc(st.id)}">
+            <button type="button" class="rl-select-btn track-btn ${active ? 'active' : ''}" aria-pressed="${active}" data-id="${esc(st.id)}">
               <div class="row-between">
-                <span class="mono text-xs muted">0${idx + 1} · ${esc(st.durationLabel)}</span>
+                <span class="mono text-xs muted">${String(idx + 1).padStart(2, '0')} · ${esc(st.durationLabel)} · ${esc(st.category.split(' · ').at(-1))}</span>
                 ${typeof best === 'number' ? `<span class="mono text-xs" style="color:var(--success);">${best}%</span>` : ''}
               </div>
               <span class="text-sm font-medium">${esc(st.title)}</span>
             </button>
           `;
         }).join('')}
-      </div>
+        </div>
+      </details>
 
       <!-- Sticky Dark Minimalist Audio Console -->
       <section class="audio-console" aria-label="Lecteur audio français">
         <div class="row-between" style="gap:10px;">
-          <div class="row" style="gap:10px;flex:1;min-width:210px;flex-wrap:nowrap;">
+          <div class="row console-controls">
             <button type="button" id="rl-play-toggle-btn" class="play-circle" aria-label="${rlPlaying && !rlPaused ? 'Mettre en pause' : 'Écouter toute l’histoire'}" title="Lecture / Pause (Espace)">
               ${rlPlaying && !rlPaused ? ICONS.pause : ICONS.play}
             </button>
@@ -1989,8 +1910,8 @@ function renderListeningView() {
               <button type="button" id="rl-stop-btn" class="transport-btn" aria-label="Arrêter et revenir au début" title="Arrêter" ${!rlPlaying && rlActiveLineIdx < 0 ? 'disabled' : ''}>${ICONS.stop}</button>
             </div>
 
-            <div class="stack-xs" style="gap:1px;min-width:0;flex:1;">
-              <span id="rl-console-title" class="text-sm font-medium">${rlPlaying ? `Lecture · phrase ${rlActiveLineIdx + 1} sur ${story.lines.length}` : 'Écouter toute l’histoire'}</span>
+            <div class="stack-xs console-info">
+              <span id="rl-console-title" role="status" class="text-sm font-medium">${rlPlaying ? `Lecture · phrase ${rlActiveLineIdx + 1} sur ${story.lines.length}` : 'Écouter toute l’histoire'}</span>
               <span id="rl-console-status" class="text-xs muted">${isGeminiTtsActive() ? `Gemini · ${esc(getGeminiConfig().voice)}` : 'Voix navigateur'} · Espace pause · ←/→ phrase · R répéter</span>
             </div>
           </div>
@@ -2001,7 +1922,7 @@ function renderListeningView() {
               return `<button type="button" class="rl-speed-btn speed-pill ${active ? 'active' : ''}" data-speed="${sp}">${formatRateLabel(sp)}</button>`;
             }).join('')}
             <button type="button" id="rl-shadow-btn" class="speed-pill ${rlShadowPause ? 'active' : ''}" title="Ajoute une pause proportionnelle après chaque phrase pour répéter à voix haute">
-              Shadowing
+              Répétition
             </button>
             <button type="button" id="rl-voice-config-btn" class="speed-pill ${isGeminiTtsActive() ? 'active' : ''}" title="Configurer la voix neuronale Gemini 3.8 TTS">
               ${isGeminiTtsActive() ? `Gemini · ${esc(getGeminiConfig().voice)}` : 'Voix IA'}
@@ -2072,7 +1993,7 @@ function renderListeningView() {
                           <div class="french-prose">
                             <span class="mono text-xs muted" style="margin-right:10px;">0${idx + 1}</span>${renderInteractiveFr(line.fr)}
                           </div>
-                          ${rlDisplayMode === 'both' ? `<div class="text-sm muted" style="margin-top:6px;padding-left:26px;">${esc(line.es)}</div>` : ''}
+                          ${rlDisplayMode === 'both' ? `<div lang="es" class="text-sm muted" style="margin-top:6px;padding-left:26px;">${esc(line.es)}</div>` : ''}
                           <div class="oral-margin-note" style="padding-left:26px;">
                             <span style="color:var(--accent);">Oral :</span> ${renderInteractiveFr(line.oralNote)}
                           </div>
@@ -2111,7 +2032,7 @@ function renderListeningView() {
             <h2 class="section-title">Vérifie ta compréhension</h2>
             <span class="text-xs muted">Questions en français : clique sur un mot si tu veux son sens en espagnol.</span>
           </div>
-          ${checked ? `<span class="mono text-sm font-semibold" style="color:${quizScore === story.questions.length ? 'var(--success)' : 'var(--warning)'};">${quizScore} / ${story.questions.length} bonnes réponses</span>` : ''}
+          ${checked ? `<span id="quiz-result" tabindex="-1" class="mono text-sm font-semibold" style="color:${quizScore === story.questions.length ? 'var(--success)' : 'var(--warning)'};">${quizScore} / ${story.questions.length} bonnes réponses</span>` : ''}
         </div>
 
         ${story.questions
@@ -2135,12 +2056,14 @@ function renderListeningView() {
                     .join('')}
                 </div>
               </div>
+              ${checked && Number.isInteger(q.line) ? `<button type="button" class="rl-evidence text-link" data-line="${q.line}">Réécouter la phrase ${q.line + 1}</button>` : ''}
             `;
           })
           .join('')}
 
+        ${checked && story.challenge ? `<div class="cream-panel stack-sm"><h3 class="section-title">À toi de parler</h3><p>${esc(story.challenge)}</p></div>` : ''}
         <div class="row">
-          <button type="button" id="rl-check-quiz-btn" class="btn btn-primary">Vérifier et enregistrer</button>
+          ${checked ? '' : `<button type="button" id="rl-check-quiz-btn" class="btn btn-primary" ${isQuizComplete(story, storyAnswers) ? '' : 'disabled'}>Vérifier et enregistrer</button>`}
           ${checked ? `<button type="button" id="rl-reset-quiz-btn" class="btn btn-secondary btn-sm">${ICONS.rotate}<span>Réessayer</span></button>` : ''}
         </div>
       </section>
@@ -2152,8 +2075,17 @@ function renderListeningView() {
 // VIEW 3: CARTES SRS (ÉCOUTE RÉELLE + PRODUCTION + INTERVALLES 6 MOIS)
 // ============================================================================
 function renderSrsView() {
+  const now = Date.now();
+  const { ready, next } = retriesFor(CARDS, state.srs, state.srsFilter, now);
+  for (const card of ready) {
+    if (!srsQueue.includes(card)) srsQueue.push(card);
+  }
+  if (!srsQueue.length && Number.isFinite(next)) {
+    retryTimer = setTimeout(render, Math.min(next - now, 2147483647));
+  }
+  const { dueByCat } = computeMetrics(now);
   const catKeys = ['all', ...Object.keys(CATEGORIES)];
-  const currentCard = srsQueue[srsIndex] || null;
+  const currentCard = srsQueue[0] || null;
   const totalInCat = state.srsFilter === 'all' ? CARDS.length : CARDS.filter((c) => c.cat === state.srsFilter).length;
   const isListenMode = state.srsMode === 'listen';
 
@@ -2161,11 +2093,11 @@ function renderSrsView() {
   if (!currentCard) {
     cardHtml = `
       <div class="cream-panel stack-md" style="text-align:center;padding:42px 24px;">
-        <h2 class="section-title">Bloc du jour à jour</h2>
+        <h2 class="section-title">${Number.isFinite(next) ? 'Prochaine révision à ' + new Date(next).toLocaleTimeString('fr-FR') : 'Série terminée'}</h2>
         <p style="margin:0 auto;max-width:440px;" class="text-sm muted">
           ${srsHiddenNewCount > 0
-            ? `Tu as terminé ton quota recommandé du jour. Il reste encore ${srsHiddenNewCount} nouvelles cartes dans cette catégorie si tu veux continuer.`
-            : 'Tu as révisé toutes les cartes dues dans cette catégorie. Passe maintenant à Lecture & Audio pour entraîner ton oreille.'}
+            ? `Il reste ${srsHiddenNewCount} nouvelles cartes dans cette catégorie si tu veux continuer.`
+            : 'Profite de cette pause pour entraîner ton oreille dans Lecture &amp; Audio.'}
         </p>
         <div class="row" style="justify-content:center;">
           ${srsHiddenNewCount > 0 ? `<button type="button" id="srs-more-new-btn" class="btn btn-primary">+10 nouvelles cartes (${srsHiddenNewCount} disponibles)</button>` : ''}
@@ -2194,7 +2126,7 @@ function renderSrsView() {
           <div class="row-between">
             <span class="eyebrow">${esc(catInfo.label)} · Pareto ${esc(currentCard.impact)}</span>
             <span class="mono text-xs muted">
-              ${srsQueue.length} en session · ${cardMeta.lapses > 0 && cardMeta.reps === 0 ? 'renfort' : cardMeta.reps > 0 ? `${cardMeta.reps} révisions` : 'nouvelle'}
+              ${srsQueue.length} en session · ${isRetry(cardMeta) ? 'renfort' : cardMeta.reps > 0 ? `${cardMeta.reps} révisions` : 'nouvelle'}
             </span>
           </div>
 
@@ -2205,8 +2137,8 @@ function renderSrsView() {
                 <span class="text-xs muted">Écoute sans lire et trouve le sens avant de révéler :</span>
                 <div class="row" style="gap:10px;">
                   <button type="button" class="speak-btn play-circle" data-speak="${esc(mainAudioFr)}" aria-label="Écouter la phrase en français" title="Écouter (R)">${ICONS.volume}</button>
-                  ${audioBtnHtml(mainAudioFr, 'Écouter normal', false)}
-                  ${audioBtnHtml(mainAudioFr, 'Lent 0.72x', true)}
+                  ${audioBtnHtml(mainAudioFr, 'Vitesse normale', false)}
+                  ${audioBtnHtml(mainAudioFr, 'Lent 0,72×', true)}
                 </div>
               </div>
             `
@@ -2254,7 +2186,7 @@ function renderSrsView() {
                     <div class="stack-xs" style="flex:1;min-width:0;gap:3px;">
                       <span class="example-tag">Exemple 1</span>
                       <div class="french-prose" style="font-size:17.5px;">« ${renderInteractiveFr(currentCard.exampleFr)} »</div>
-                      <div class="text-xs muted">${esc(currentCard.exampleEs)}</div>
+                      <details class="text-xs muted"><summary>Traduction</summary><span lang="es">${esc(currentCard.exampleEs)}</span></details>
                     </div>
                     ${audioIconBtnHtml(currentCard.exampleFr, 'Écouter l’exemple 1', false)}
                   </div>
@@ -2264,7 +2196,7 @@ function renderSrsView() {
                         <div class="stack-xs" style="flex:1;min-width:0;gap:3px;">
                           <span class="example-tag">Exemple 2</span>
                           <div class="french-prose" style="font-size:17.5px;">« ${renderInteractiveFr(currentCard.example2Fr)} »</div>
-                          <div class="text-xs muted">${esc(currentCard.example2Es)}</div>
+                          <details class="text-xs muted"><summary>Traduction</summary><span lang="es">${esc(currentCard.example2Es)}</span></details>
                         </div>
                         ${audioIconBtnHtml(currentCard.example2Fr, 'Écouter l’exemple 2', false)}
                       </div>
@@ -2321,7 +2253,7 @@ function renderSrsView() {
         ${catKeys
           .map((k) => {
             const label = k === 'all' ? 'Tout' : CATEGORIES[k].short;
-            const due = getDueCards(k).length;
+            const due = dueByCat[k] || 0;
             const active = state.srsFilter === k;
             return `<button type="button" class="srs-cat-btn sub-tab ${active ? 'active' : ''}" data-cat="${esc(k)}">${esc(label)} <span class="mono text-xs muted">${due}</span></button>`;
           })
@@ -2604,7 +2536,7 @@ function renderRoleplayView() {
                 <div class="stack-xs" style="flex:1;min-width:0;">
                   <span class="eyebrow">${esc(scenario.npcName)} · Tour ${rpTurn + 1}/${scenario.turns.length}</span>
                   <div class="french-prose" style="font-size:21px;">« ${renderInteractiveFr(rpShowOral ? currentTurnObj.npcOral : currentTurnObj.npcFr)} »</div>
-                  ${rpShowTranslation ? `<div class="text-xs muted">${esc(currentTurnObj.npcEs)}</div>` : `<div class="text-xs muted">Clique sur n’importe quel mot en français pour voir son sens en espagnol.</div>`}
+                  ${rpShowTranslation ? `<div lang="es" class="text-xs muted">${esc(currentTurnObj.npcEs)}</div>` : `<div class="text-xs muted">Clique sur n’importe quel mot en français pour voir son sens en espagnol.</div>`}
                 </div>
                 <div class="row">
                   ${audioIconBtnHtml(rpShowOral ? currentTurnObj.npcOral : currentTurnObj.npcFr, 'Écouter', false)}
@@ -2658,7 +2590,7 @@ function renderGuideResultsHtml(queryStr) {
                 <div class="ruled-row">
                   <div class="stack-xs" style="gap:2px;flex:1;min-width:0;">
                     <div><span class="serif" style="font-size:17px;">${frDisplay}</span> <span class="mono text-xs" style="color:var(--accent);">· ${renderInteractiveFr(c.oral)}</span></div>
-                    <div class="text-xs muted">${esc(c.es)} — <em>${renderInteractiveFr(c.exampleFr)}</em></div>
+                    <div class="text-xs muted"><em>${renderInteractiveFr(c.exampleFr)}</em><details><summary>Traduction</summary><span lang="es">${esc(c.es)}</span></details></div>
                   </div>
                   ${audioIconBtnHtml(speakText, `Écouter ${speakText}`, false)}
                 </div>
@@ -2680,7 +2612,7 @@ function renderGuideView() {
 
       <!-- Instant Search (Targeted DOM update — never full-page re-renders) -->
       <section class="stack-sm">
-        <input id="guide-search-input" type="search" value="${esc(state.guideSearch)}" placeholder="Rechercher dans les ${CARDS.length} blocs (ex. carafe, métro, du coup, manquer)..." class="text-input" style="width:100%;" />
+        <input id="guide-search-input" aria-label="Rechercher une expression" type="search" value="${esc(state.guideSearch)}" placeholder="Rechercher dans les ${CARDS.length} blocs (ex. carafe, métro, du coup, manquer)..." class="text-input" style="width:100%;" />
         <div id="guide-search-results">${renderGuideResultsHtml(state.guideSearch)}</div>
       </section>
 
@@ -2705,7 +2637,7 @@ function renderGuideView() {
                   <td class="muted">${renderInteractiveFr(row.written)}</td>
                   <td class="serif" style="font-size:17px;color:var(--ink);"><em>${renderInteractiveFr(row.spoken)}</em></td>
                   <td class="mono text-xs muted">/${esc(row.phonetic)}/</td>
-                  <td class="body-text">${esc(row.es)}</td>
+                  <td><details><summary>Voir</summary><span lang="es">${esc(row.es)}</span></details></td>
                   <td style="text-align:right;">${audioIconBtnHtml(row.spoken, `Écouter l’oral : ${row.spoken}`, false)}</td>
                 </tr>
               `
@@ -2755,6 +2687,7 @@ function bindSpeakButtons(scopeEl = document) {
 }
 
 function render() {
+  clearTimeout(retryTimer);
   closeLexPopover(false);
   renderChrome();
   const root = document.getElementById('view-root');
@@ -2794,6 +2727,13 @@ function bindViewEvents() {
     btn.addEventListener('click', () => {
       stopStoryPlayback(true, true);
       state.tab = btn.dataset.goto;
+      if (btn.dataset.story) {
+        activeStoryId = btn.dataset.story;
+        rlSelectedGloss = null;
+        rlBlindPeekIdx = -1;
+        rlDisplayMode = 'blind';
+        rlLoopLine = false;
+      }
       if (state.tab === 'srs') initSrsQueue();
       render();
       window.scrollTo({ top: 0, behavior: 'instant' });
@@ -2811,6 +2751,7 @@ function bindViewEvents() {
     document.getElementById('prev-day-btn')?.addEventListener('click', () => {
       if (state.currentDay > 1) {
         state.currentDay -= 1;
+        srsSessionDone = 0;
         touchLocalState();
         syncProfileToCloud();
         render();
@@ -2820,6 +2761,7 @@ function bindViewEvents() {
     document.getElementById('next-day-btn')?.addEventListener('click', () => {
       if (state.currentDay < state.daysLeft) {
         state.currentDay += 1;
+        srsSessionDone = 0;
         touchLocalState();
         syncProfileToCloud();
         render();
@@ -2955,7 +2897,6 @@ function bindViewEvents() {
         const term = btn.dataset.speak;
         speakFr(term, undefined, btn);
         // Update glossary chips cleanly without resetting playback or scroll
-        const idx = parseInt(btn.dataset.idx, 10);
         root.querySelectorAll('.rl-gloss-btn').forEach((chip) => {
           const cIdx = parseInt(chip.dataset.idx, 10);
           const g = story.glossary[cIdx];
@@ -2965,9 +2906,6 @@ function bindViewEvents() {
             chip.innerHTML = `<span class="font-medium">${esc(g.term)}</span>${sel ? ` <span class="muted">· ${esc(g.meaning)}</span>` : ''}`;
           }
         });
-        if (!Number.isNaN(idx) && story.glossary[idx]) {
-          // Audio already started above
-        }
       });
     });
 
@@ -2977,6 +2915,7 @@ function bindViewEvents() {
       const oIdx = parseInt(optEl.dataset.opt, 10);
       if (!rlAnswers[story.id]) rlAnswers[story.id] = {};
       rlAnswers[story.id][qIdx] = oIdx;
+      document.getElementById('rl-check-quiz-btn').disabled = !isQuizComplete(story, rlAnswers[story.id]);
       // Targeted class & aria toggle without destroying reading state
       root.querySelectorAll(`.rl-quiz-opt[data-q="${qIdx}"]`).forEach((optBtn) => {
         const isPicked = parseInt(optBtn.dataset.opt, 10) === oIdx;
@@ -2999,7 +2938,12 @@ function bindViewEvents() {
       });
     });
 
+    root.querySelectorAll('.rl-evidence').forEach(btn => {
+      btn.addEventListener('click', () => playSingleStoryLine(Number(btn.dataset.line), btn));
+    });
+
     document.getElementById('rl-check-quiz-btn')?.addEventListener('click', () => {
+      if (!isQuizComplete(story, rlAnswers[story.id])) return;
       rlQuizChecked[story.id] = true;
       const ansMap = rlAnswers[story.id] || {};
       let correct = 0;
@@ -3014,12 +2958,14 @@ function bindViewEvents() {
         saveActivityLogDoc(auth.currentUser.uid, 'listening', story.id, best, true).catch(() => {});
       }
       render();
+      document.getElementById('quiz-result')?.focus();
     });
 
     document.getElementById('rl-reset-quiz-btn')?.addEventListener('click', () => {
       rlAnswers[story.id] = {};
       rlQuizChecked[story.id] = false;
       render();
+      root.querySelector('.rl-quiz-opt')?.focus();
     });
   }
 
@@ -3032,8 +2978,8 @@ function bindViewEvents() {
         srsFlipped = false;
         touchLocalState();
         render();
-        if (state.srsMode === 'listen' && srsQueue[srsIndex]) {
-          speakFr(getCardAudioFr(srsQueue[srsIndex]));
+        if (state.srsMode === 'listen' && srsQueue[0]) {
+          speakFr(getCardAudioFr(srsQueue[0]));
         }
       });
     });
@@ -3049,14 +2995,14 @@ function bindViewEvents() {
 
     document.getElementById('srs-flip-btn')?.addEventListener('click', () => {
       srsFlipped = true;
-      const c = srsQueue[srsIndex];
+      const c = srsQueue[0];
       if (c) speakFr(getCardAudioFr(c));
       render();
     });
 
     root.querySelectorAll('.srs-rate-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const c = srsQueue[srsIndex];
+        const c = srsQueue[0];
         if (c) rateCard(c.id, parseInt(btn.dataset.q, 10));
       });
     });
@@ -3071,7 +3017,6 @@ function bindViewEvents() {
     document.getElementById('srs-practice-all-btn')?.addEventListener('click', () => {
       srsQueue = state.srsFilter === 'all' ? shuffle(CARDS) : shuffle(CARDS.filter((c) => c.cat === state.srsFilter));
       srsHiddenNewCount = 0;
-      srsIndex = 0;
       srsFlipped = false;
       render();
     });
@@ -3379,7 +3324,7 @@ function initApp() {
     }
 
     const tag = e.target?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.defaultPrevented || tag === 'SUMMARY' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
     // Reading & Listening keyboard ergonomics
     if (state.tab === 'listening') {
@@ -3410,7 +3355,7 @@ function initApp() {
 
     // SRS keyboard ergonomics
     if (state.tab !== 'srs') return;
-    const c = srsQueue[srsIndex];
+    const c = srsQueue[0];
     if (!c) return;
 
     if (e.code === 'Space' && !srsFlipped && tag !== 'BUTTON' && tag !== 'A') {

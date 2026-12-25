@@ -701,7 +701,7 @@ html[data-theme="dark"] .audio-console {
   border-color: var(--hairline-strong);
 }
 
-.dark-panel .muted { color: var(--on-dark-muted); }
+.dark-panel .muted, .audio-console .muted { color: var(--on-dark-muted); }
 
 /* Thin Progress Hairline */
 .hairline-progress {
@@ -1702,3 +1702,28 @@ html[data-theme="dark"] .audio-console {
   opacity: 0.85;
 }
 
+
+.track-picker summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--ink);
+  border-block: 1px solid var(--hairline);
+}
+.track-picker[open] summary { margin-bottom: 12px; }
+.rl-evidence { align-self: flex-start; min-height: 44px; }
+
+summary { cursor: pointer; }
+.console-controls { flex: 1 1 420px; gap: 10px; }
+.console-info { flex: 1 1 155px; gap: 2px; }
+.display-title { text-wrap: balance; }
+#quiz-result, .rl-quiz-opt, .rl-evidence { scroll-margin-block: 260px 85px; }
+@media (max-width: 430px) {
+  #mobile-speed-label, #mobile-voice-label, .wordmark-dot { display: none; }
+  .mobile-header { gap: 6px; padding-inline: 9px; }
+  .console-controls { justify-content: space-between; }
+  .console-info { flex-basis: 100%; }
+  .console-transport { flex: 1; justify-content: space-between; }
+}
+@media (max-height: 600px) {
+  .audio-console { position: static; }
+}
