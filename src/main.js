@@ -739,7 +739,10 @@ function syncListeningPlaybackUI(scrollToActive = false) {
     btn.classList.toggle('active', Math.abs(state.speechRate - sp) < 0.04);
   });
 
-  // Progress bar
+  // Audio console live equalizer state & progress bar
+  const consoleEl = document.querySelector('.audio-console');
+  if (consoleEl) consoleEl.classList.toggle('is-playing', Boolean(rlPlaying && !rlPaused && !rlShadowingNow));
+
   const fill = document.getElementById('rl-progress-fill');
   if (fill) {
     const pct = rlActiveLineIdx >= 0 ? Math.round(((rlActiveLineIdx + 1) / story.lines.length) * 100) : 0;
@@ -1569,11 +1572,65 @@ function computeMetrics(now = Date.now()) {
 }
 
 // ============================================================================
+// TACTILE UI HELPERS: SVG PROGRESS RINGS & CELEBRATION BURST
+// ============================================================================
+function progressRingSvg(pct, valText, subText, size = 88, stroke = 8) {
+  const safePct = Math.max(0, Math.min(100, Number(pct) || 0));
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const offset = c * (1 - safePct / 100);
+  return `
+    <div class="ring-wrap" style="width:${size}px;height:${size}px;" aria-hidden="true">
+      <svg class="ring-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+        <circle class="ring-bg" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}" />
+        <circle class="ring-fg" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" />
+      </svg>
+      <div class="ring-center">
+        <span class="ring-val">${esc(valText)}</span>
+        ${subText ? `<span class="ring-sub">${esc(subText)}</span>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function triggerCelebration(originEl) {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const rect = originEl?.getBoundingClientRect?.();
+  const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+  const cy = rect ? rect.top + rect.height / 2 : window.innerHeight * 0.35;
+  const colors = ['#2563eb', '#ea5837', '#0f9d68', '#f59e0b', '#3b5bdb', '#c8375a'];
+  const layer = document.createElement('div');
+  layer.className = 'confetti-layer';
+  for (let i = 0; i < 14; i++) {
+    const dot = document.createElement('span');
+    dot.className = 'confetti-dot';
+    const angle = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.35;
+    const dist = 46 + Math.random() * 64;
+    dot.style.left = `${cx}px`;
+    dot.style.top = `${cy}px`;
+    dot.style.background = colors[i % colors.length];
+    dot.style.setProperty('--dx', `${Math.round(Math.cos(angle) * dist)}px`);
+    dot.style.setProperty('--dy', `${Math.round(Math.sin(angle) * dist - 18)}px`);
+    dot.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 320)}deg`);
+    layer.appendChild(dot);
+  }
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), 780);
+}
+
+// ============================================================================
 // CHROME RENDERING (MEMOIZED AUTH SLOT TO PREVENT AVATAR FLICKER)
 // ============================================================================
 function renderChrome() {
   const m = computeMetrics();
   const rateText = formatRateLabel(state.speechRate);
+
+  if (document.body) {
+    document.body.dataset.module = state.tab || 'sprint';
+  }
+  const streakVal = document.getElementById('sidebar-streak-val');
+  if (streakVal) streakVal.textContent = `${state.streak}j`;
 
   const daysEl = document.getElementById('days-left-badge');
   if (daysEl) daysEl.textContent = String(state.daysLeft);
@@ -1718,14 +1775,14 @@ function renderSprintView() {
   const mission = DAILY_MISSIONS[(state.currentDay - 1) % DAILY_MISSIONS.length];
   const dayTasks = state.completedDays[state.currentDay] || { listening: false, srs: false, builder: false, mission: false };
   const { next, done, remaining, durations } = dailyPlan(state.dailyMinutes, dayTasks);
-  const action = key => key === next ? 'btn-ink' : 'btn-secondary';
   const practice = dayPractice(state.practice, state.currentDay);
   const todayBuilderCount = practice.exercises.length;
   const progressPct = Math.round(100 * m.masteredCount / m.totalCards);
+  const sessionPct = Math.round((done / 4) * 100);
 
   return `
     <div class="stack-lg">
-      <!-- Editorial Masthead -->
+      <!-- Interactive Hero Card with SVG Progress Ring -->
       <header class="stack-sm">
         <div class="row-between">
           <span class="eyebrow">Mois ${phase.month}/6 · Jour ${state.currentDay} sur ${state.daysLeft} · ${esc(phase.level)}</span>
@@ -1734,8 +1791,9 @@ function renderSprintView() {
             <button type="button" id="next-day-btn" class="icon-btn" aria-label="Jour suivant" ${state.currentDay >= state.daysLeft ? 'disabled' : ''}>${ICONS.chevronRight}</button>
           </div>
         </div>
-        <div class="journal-head">
-          <div class="stack-md">
+        <div class="hero-studio-card">
+          ${progressRingSvg(sessionPct, `${done}/4`, 'séance', 90, 8)}
+          <div class="stack-sm">
             <h1 class="display-title">${renderInteractiveFr(mission.title.replaceAll('« ', '« ').replaceAll(' »', ' »'))}</h1>
             <div class="session-status" role="status">
               <div class="session-marks" aria-hidden="true">
@@ -1745,12 +1803,15 @@ function renderSprintView() {
             </div>
             ${done === 4 ? state.currentDay < state.daysLeft
               ? `<button class="btn btn-ink" type="button" id="continue-day">Passer au jour ${state.currentDay + 1} ${ICONS.arrowRight}</button>`
-              : '<p>Bravo, tu as terminé la séance du dernier jour !</p>' : ''}
+              : '<p class="text-sm font-semibold" style="margin:0;color:var(--success);">Bravo, tu as terminé la séance du dernier jour !</p>' : ''}
           </div>
-          <img src="/paris.svg" alt="" width="330" height="165" />
+          <div class="hero-art-box">
+            <img src="/paris.svg" alt="" width="330" height="165" />
+          </div>
         </div>
       </header>
 
+      <!-- Tactile Color-Coded Session Cards -->
       <section class="stack-sm">
         <div class="row-between">
           <h2 class="section-title">Ma séance</h2>
@@ -1761,49 +1822,80 @@ function renderSprintView() {
           </div>
         </div>
 
-        <div class="ruled-list">
-          <div class="ruled-row ${dayTasks.listening ? 'done' : ''}">
-            <label class="row" style="align-items:flex-start;flex:1;min-width:0;cursor:pointer;gap:12px;">
-              <input type="checkbox" class="day-task-cb ruled-check" data-task="listening" ${dayTasks.listening ? 'checked' : ''} />
-              <div class="stack-xs" style="gap:2px;">
-                <span class="ruled-title">Écoute et répétition <small>${durations.listening} min</small></span>
-                <span class="text-xs muted">${suggested ? esc(suggested.title) + ' · ' : ''}Écoute sans texte, puis lis et répète à voix haute.</span>
+        <div class="session-cards-grid">
+          <div class="session-card ${dayTasks.listening ? 'done' : next === 'listening' ? 'is-next' : ''}" data-mod="listening">
+            <div class="row-between" style="align-items:flex-start;">
+              <div class="row" style="gap:10px;align-items:flex-start;flex:1;min-width:0;flex-wrap:nowrap;">
+                <span class="session-card-icon" aria-hidden="true">${dayTasks.listening ? ICONS.check : ICONS.volume}</span>
+                <div class="stack-xs" style="gap:3px;min-width:0;">
+                  <span class="session-card-title">Écoute et répétition</span>
+                  <span class="text-xs muted">${suggested ? esc(suggested.title) + ' · ' : ''}Écoute sans texte, puis répète à voix haute.</span>
+                </div>
               </div>
-            </label>
-            <button type="button" class="jump-tab-btn btn ${action('listening')} btn-sm" data-goto="listening" data-story="${suggested?.id || activeStoryId}">Écouter</button>
+              <input type="checkbox" class="day-task-cb ruled-check" aria-label="Valider Écoute et répétition" data-task="listening" ${dayTasks.listening ? 'checked' : ''} />
+            </div>
+            <div class="session-card-footer">
+              <span class="mono text-xs muted">${durations.listening} min</span>
+              <button type="button" class="jump-tab-btn btn ${next === 'listening' ? 'btn-primary session-card-btn' : 'btn-secondary'} btn-sm" data-goto="listening" data-story="${suggested?.id || activeStoryId}">Écouter</button>
+            </div>
           </div>
 
-          <div class="ruled-row ${dayTasks.srs ? 'done' : ''}">
-            <label class="row" style="align-items:flex-start;flex:1;min-width:0;cursor:pointer;gap:12px;">
-              <input type="checkbox" class="day-task-cb ruled-check" data-task="srs" ${dayTasks.srs ? 'checked' : ''} />
-              <div class="stack-xs" style="gap:2px;">
-                <span class="ruled-title">Cartes de mémoire <small>${durations.srs} min</small></span>
-                <span class="text-xs muted">Retrouve le sens de 5 expressions · ${Math.min(5, practice.cards.length)}/5</span>
+          <div class="session-card ${dayTasks.srs ? 'done' : next === 'srs' ? 'is-next' : ''}" data-mod="srs">
+            <div class="row-between" style="align-items:flex-start;">
+              <div class="row" style="gap:10px;align-items:flex-start;flex:1;min-width:0;flex-wrap:nowrap;">
+                <span class="session-card-icon" aria-hidden="true">${dayTasks.srs ? ICONS.check : ICONS.repeat}</span>
+                <div class="stack-xs" style="gap:3px;min-width:0;">
+                  <span class="session-card-title">Cartes de mémoire</span>
+                  <span class="text-xs muted">Retrouve le sens de 5 expressions · ${Math.min(5, practice.cards.length)}/5</span>
+                </div>
               </div>
-            </label>
-            <button type="button" class="jump-srs-btn btn ${action('srs')} btn-sm" data-cat="all">Réviser</button>
+              <input type="checkbox" class="day-task-cb ruled-check" aria-label="Valider Cartes de mémoire" data-task="srs" ${dayTasks.srs ? 'checked' : ''} />
+            </div>
+            <div class="session-card-footer">
+              <span class="mono text-xs muted">${durations.srs} min</span>
+              <button type="button" class="jump-srs-btn btn ${next === 'srs' ? 'btn-primary session-card-btn' : 'btn-secondary'} btn-sm" data-cat="all">Réviser</button>
+            </div>
           </div>
 
-          <div class="ruled-row expression-row ${dayTasks.builder ? 'done' : ''}">
-            <label class="row" style="align-items:flex-start;flex:1;min-width:0;cursor:pointer;gap:12px;">
-              <input type="checkbox" class="day-task-cb ruled-check" data-task="builder" ${dayTasks.builder ? 'checked' : ''} />
-              <div class="stack-xs" style="gap:2px;">
-                <span class="ruled-title">Expression <small>${durations.builder} min</small> ${todayBuilderCount > 0 ? `<span class="mono text-xs muted">(${Math.min(4, todayBuilderCount)}/4 aujourd’hui)</span>` : ''}</span>
-                <span class="text-xs muted">Construis 4 phrases ou termine ce dialogue.</span>
+          <div class="session-card ${dayTasks.builder ? 'done' : next === 'builder' ? 'is-next' : ''}" data-mod="builder">
+            <div class="row-between" style="align-items:flex-start;">
+              <div class="row" style="gap:10px;align-items:flex-start;flex:1;min-width:0;flex-wrap:nowrap;">
+                <span class="session-card-icon" aria-hidden="true">${dayTasks.builder ? ICONS.check : ICONS.arrowRight}</span>
+                <div class="stack-xs" style="gap:3px;min-width:0;">
+                  <span class="session-card-title">Atelier de phrases ${todayBuilderCount > 0 ? `<span class="mono text-xs muted">(${Math.min(4, todayBuilderCount)}/4)</span>` : ''}</span>
+                  <span class="text-xs muted">Construis 4 phrases naturelles en français.</span>
+                </div>
               </div>
-            </label>
-            <button type="button" class="jump-tab-btn btn ${action('builder')} btn-sm" data-goto="builder">Phrases</button>
-            <button type="button" class="jump-tab-btn daily-dialogue" data-goto="roleplay" data-dialogue="${esc(scene.id)}">
-              <span>Dialogue · ${esc(scene.title)}</span> ${ICONS.arrowRight}
-            </button>
+              <input type="checkbox" class="day-task-cb ruled-check" aria-label="Valider Expression" data-task="builder" ${dayTasks.builder ? 'checked' : ''} />
+            </div>
+            <div class="session-card-footer">
+              <span class="mono text-xs muted">${durations.builder} min</span>
+              <button type="button" class="jump-tab-btn btn ${next === 'builder' ? 'btn-primary session-card-btn' : 'btn-secondary'} btn-sm" data-goto="builder">Phrases</button>
+            </div>
+          </div>
+
+          <div class="session-card ${dayTasks.builder ? 'done' : ''}" data-mod="roleplay">
+            <div class="row-between" style="align-items:flex-start;">
+              <div class="row" style="gap:10px;align-items:flex-start;flex:1;min-width:0;flex-wrap:nowrap;">
+                <span class="session-card-icon" aria-hidden="true">${ICONS.play}</span>
+                <div class="stack-xs" style="gap:3px;min-width:0;">
+                  <span class="session-card-title">Dialogue · ${esc(scene.title)}</span>
+                  <span class="text-xs muted">Ou termine ce dialogue réel (Mois ${scene.month} · ${esc(scene.level)}).</span>
+                </div>
+              </div>
+            </div>
+            <div class="session-card-footer">
+              <span class="level-pill">${esc(scene.level)}</span>
+              <button type="button" class="jump-tab-btn btn btn-secondary btn-sm" data-goto="roleplay" data-dialogue="${esc(scene.id)}">Dialoguer ${ICONS.arrowRight}</button>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- Signature Dark Editorial Callout: Real Daily Challenge -->
+      <!-- Signature Dark Challenge Card -->
       <section class="dark-panel stack-sm">
         <div class="row-between">
-          <span class="eyebrow" style="color:var(--on-dark-muted);">Défi du jour · ${durations.mission} min</span>
+          <span class="eyebrow">Défi du jour · ${durations.mission} min</span>
           <label class="row text-xs" style="cursor:pointer;color:var(--on-dark-muted);">
             <input type="checkbox" class="day-task-cb ruled-check" data-task="mission" ${dayTasks.mission ? 'checked' : ''} />
             <span>${dayTasks.mission ? 'Défi relevé' : 'Valider le défi'}</span>
@@ -1850,27 +1942,36 @@ function renderSprintView() {
           }).join('')}
         </div>
       </section>
-
       </details>
 
+      <!-- Visual 5-Pillar Progress Grid -->
       <section class="stack-sm">
         <div class="row-between">
           <h2 class="section-title">Mes progrès</h2>
-          <span class="text-xs muted">${Object.keys(state.completedListening).length}/${LISTENING_STORIES.length} écoutes · ${state.streak} j de suite</span>
+          <span class="mono text-xs muted">${Object.keys(state.completedListening).length}/${LISTENING_STORIES.length} écoutes · série ${state.streak}j</span>
         </div>
-        <span class="text-sm">${m.masteredCount} cartes maîtrisées sur ${m.totalCards} · ${progressPct} %</span>
-        <div class="hairline-progress"><div class="hairline-progress-fill" style="width:${progressPct}%"></div></div>
-        <div style="border-top:1px solid var(--hairline);">
+        <div class="cream-panel row" style="gap:16px;padding:16px 18px;">
+          ${progressRingSvg(progressPct, `${progressPct}%`, 'maîtrise', 74, 7)}
+          <div class="stack-xs" style="flex:1;min-width:180px;">
+            <span class="font-semibold text-sm">${m.masteredCount} cartes maîtrisées sur ${m.totalCards}</span>
+            <div class="hairline-progress"><div class="hairline-progress-fill" style="width:${progressPct}%"></div></div>
+            <span class="text-xs muted">Clique sur un pilier ci-dessous pour réviser ses cartes SRS.</span>
+          </div>
+        </div>
+        <div class="pillar-grid">
           ${Object.keys(CATEGORIES)
             .map((k) => {
               const cat = CATEGORIES[k];
               const stat = m.byCat[k];
+              const pct = stat.total ? Math.round((stat.mastered / stat.total) * 100) : 0;
               return `
-                <button type="button" class="jump-srs-btn index-row" data-cat="${esc(k)}">
-                  <span class="font-medium text-sm">${esc(cat.label)}</span>
-                  <span class="index-row-desc text-xs muted">${esc(cat.desc)}</span>
-                  <span class="mono text-xs muted" style="text-align:right;">${stat.mastered}/${stat.total}</span>
-                  <span class="index-row-arrow muted">${ICONS.chevronRight}</span>
+                <button type="button" class="jump-srs-btn pillar-card" data-cat="${esc(k)}" data-pillar="${esc(k)}">
+                  <div class="row-between" style="width:100%;">
+                    <span class="font-semibold text-sm">${esc(cat.short || cat.label)}</span>
+                    <span class="mono text-xs muted">${stat.mastered}/${stat.total}</span>
+                  </div>
+                  <div class="pillar-bar"><div class="pillar-bar-fill" style="width:${Math.max(4, pct)}%;"></div></div>
+                  <span class="text-xs muted" style="line-height:1.35;">${esc(cat.desc)}</span>
                 </button>
               `;
             })
@@ -1915,21 +2016,22 @@ function renderListeningView() {
         ${LISTENING_STORIES.map((st, idx) => {
           const active = st.id === story.id;
           const best = state.completedListening[st.id];
+          const lvl = st.category.split(' · ').at(-1);
           return `
             <button type="button" class="rl-select-btn track-btn ${active ? 'active' : ''}" aria-pressed="${active}" data-id="${esc(st.id)}">
               <div class="row-between">
-                <span class="mono text-xs muted">${String(idx + 1).padStart(2, '0')} · ${esc(st.durationLabel)} · ${esc(st.category.split(' · ').at(-1))}</span>
-                ${typeof best === 'number' ? `<span class="mono text-xs" style="color:var(--success);">${best}%</span>` : ''}
+                <span class="row" style="gap:6px;"><span class="level-pill">${esc(lvl)}</span><span class="mono text-xs muted">${String(idx + 1).padStart(2, '0')} · ${esc(st.durationLabel)}</span></span>
+                ${typeof best === 'number' ? `<span class="mono text-xs font-semibold" style="color:var(--success);">${best}%</span>` : ''}
               </div>
-              <span class="text-sm font-medium">${esc(st.title)}</span>
+              <span class="text-sm font-semibold">${esc(st.title)}</span>
             </button>
           `;
         }).join('')}
         </div>
       </details>
 
-      <!-- Sticky Dark Minimalist Audio Console -->
-      <section class="audio-console" ${rlDisplayMode === 'dict' ? 'hidden' : ''} aria-label="Lecteur audio français">
+      <!-- Sticky Dark Tactile Audio Console -->
+      <section class="audio-console ${rlPlaying && !rlPaused && !rlShadowingNow ? 'is-playing' : ''}" ${rlDisplayMode === 'dict' ? 'hidden' : ''} aria-label="Lecteur audio français">
         <div class="row-between" style="gap:10px;">
           <div class="row console-controls">
             <button type="button" id="rl-play-toggle-btn" class="play-circle" aria-label="${rlPlaying && !rlPaused ? 'Mettre en pause' : 'Écouter toute l’histoire'}" title="Lecture / Pause (Espace)">
@@ -1945,7 +2047,10 @@ function renderListeningView() {
             </div>
 
             <div class="stack-xs console-info">
-              <span id="rl-console-title" role="status" class="text-sm font-medium">${rlPlaying ? `Lecture · phrase ${rlActiveLineIdx + 1} sur ${story.lines.length}` : 'Écouter toute l’histoire'}</span>
+              <span class="row" style="gap:4px;">
+                <span id="rl-console-title" role="status" class="text-sm font-medium">${rlPlaying ? `Lecture · phrase ${rlActiveLineIdx + 1} sur ${story.lines.length}` : 'Écouter toute l’histoire'}</span>
+                <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              </span>
               <span id="rl-console-status" class="text-xs muted">${isGeminiTtsActive() ? `Gemini · ${esc(getGeminiConfig().voice)}` : 'Voix navigateur'} · Espace pause · ←/→ phrase · R répéter</span>
             </div>
           </div>
@@ -2515,10 +2620,13 @@ function renderRoleplayView() {
         <div class="row">${nextStepButton()}</div>`
         : `<section class="stack-md" aria-label="Échange en cours">
           <div class="cream-panel rp-question">
-            <div class="stack-sm">
-              <span class="eyebrow">${esc(scenario.npcName)} · ${review ? 'Révision' : 'Tour'} ${index + 1}/${turns.length}</span>
-              <div class="french-prose" id="rp-line" tabindex="-1">« ${renderInteractiveFr(line)} »</div>
-              ${translation(turn.npcEs)}
+            <div class="row" style="align-items:flex-start;gap:12px;flex-wrap:nowrap;">
+              <span class="npc-avatar" aria-hidden="true">${esc((scenario.npcName || 'F').trim().charAt(0).toUpperCase())}</span>
+              <div class="stack-sm" style="flex:1;min-width:0;">
+                <span class="eyebrow">${esc(scenario.npcName)} · ${review ? 'Révision' : 'Tour'} ${index + 1}/${turns.length}</span>
+                <div class="french-prose" id="rp-line" tabindex="-1">« ${renderInteractiveFr(line)} »</div>
+                ${translation(turn.npcEs)}
+              </div>
             </div>
             <div class="row">
               ${audioIconBtnHtml(line, 'Écouter la réplique', false)}
@@ -2670,7 +2778,7 @@ function renderGuideView() {
 
       <!-- 4 Tenses + Cultural Rules -->
       <div class="grid-2">
-        <section class="cream-panel stack-sm">
+        <section class="cream-panel guide-card-accent stack-sm">
           <h2 class="section-title">Les 4 temps (90 % de l’oral)</h2>
           <div class="stack-xs text-sm body-text">
             <div><strong style="color:var(--ink);">1. Présent + être en train de</strong> — Utilise <em>On</em> au lieu de <em>Nous</em>.</div>
@@ -2680,7 +2788,7 @@ function renderGuideView() {
           </div>
         </section>
 
-        <section class="cream-panel stack-sm">
+        <section class="cream-panel guide-card-accent stack-sm">
           <h2 class="section-title">4 codes culturels en France</h2>
           <div class="stack-xs text-sm body-text">
             <div><strong style="color:var(--ink);">Le « Bonjour » obligatoire</strong> — Dis toujours <em>Bonjour / Bonsoir</em> avant toute question.</div>
@@ -3035,7 +3143,7 @@ function bindViewEvents(session) {
       btn.addEventListener('click', () => playSingleStoryLine(Number(btn.dataset.line), btn));
     });
 
-    document.getElementById('rl-check-quiz-btn')?.addEventListener('click', () => {
+    document.getElementById('rl-check-quiz-btn')?.addEventListener('click', (e) => {
       if (!isQuizComplete(story, rlAnswers[story.id])) return;
       rlQuizChecked[story.id] = true;
       const ansMap = rlAnswers[story.id] || {};
@@ -3050,6 +3158,7 @@ function bindViewEvents(session) {
       if (auth.currentUser && !isResetting) {
         saveActivityLogDoc(auth.currentUser.uid, 'listening', story.id, best, true).catch(() => {});
       }
+      if (correct >= 2) triggerCelebration(e.currentTarget);
       render();
       document.getElementById('quiz-result')?.focus();
     });
@@ -3108,7 +3217,9 @@ function bindViewEvents(session) {
     root.querySelectorAll('.srs-rate-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const c = srsQueue[0];
-        if (c) rateCard(c.id, parseInt(btn.dataset.q, 10));
+        const q = parseInt(btn.dataset.q, 10);
+        if (q === 4) triggerCelebration(btn);
+        if (c) rateCard(c.id, q);
       });
     });
 
@@ -3167,12 +3278,13 @@ function bindViewEvents(session) {
       render();
     });
 
-    document.getElementById('check-tiles-btn')?.addEventListener('click', () => {
+    document.getElementById('check-tiles-btn')?.addEventListener('click', (e) => {
       if (!ex) return;
       const built = exSelectedTokens.map((t) => t.text).join(' ');
       const ok = normalizeAnswer(built) === normalizeAnswer(ex.answer);
       exFeedback = { ok, solution: ex.answer };
       if (ok) {
+        triggerCelebration(e.currentTarget);
         speakFr(ex.answer);
         recordBuilderSuccess(ex.id);
       }
@@ -3209,6 +3321,7 @@ function bindViewEvents(session) {
       const fullSentence = joinClozeSentence(ex.before, ex.accepted[0], ex.after);
       exFeedback = { ok, solution: fullSentence };
       if (ok) {
+        triggerCelebration(document.getElementById('check-cloze-btn') || clozeInput);
         speakFr(fullSentence);
         recordBuilderSuccess(ex.id);
       }

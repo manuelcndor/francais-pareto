@@ -48,9 +48,9 @@ Single-page web app served by a tiny Express server (`server.js`), bundled from 
 3. **6-month course horizon (default 180 days, range 3..365):**
    - Keep `daysLeft` defaulting to `180` (`DEFAULT_COURSE_DAYS = 180`), clamped to `3..365` across `src/main.js`, `src/firebase.js`, and `firestore.rules`.
    - Never break existing `localStorage` guest migration or cloud merge when adding state fields.
-4. **Editorial Parisian design language:**
-   - Preserve the calm editorial palette (`#faf9f5` warm ivory, `#181715` deep ink, `#c96442` terracotta accent), serif/sans/mono typography (`Newsreader`, `Inter`, `JetBrains Mono`), and crisp Lucide inline SVGs.
-   - Do **not** introduce emojis, neon gradients, or generic SaaS cards.
+4. **Tactile interactive design language (Speak / Duolingo refined):**
+   - Preserve the crisp studio canvas (`#f5f7fb` light / `#0f131a` dark), dynamic per-module color accents (`body[data-module="..."]` across `sprint`, `listening`, `srs`, `builder`, `roleplay`, `guide`), tactile 3D push-buttons (`border-bottom-width` press physics), SVG progress rings, Plus Jakarta Sans + Newsreader + JetBrains Mono typography, and Lucide inline SVGs.
+   - Respect `prefers-reduced-motion` on all micro-animations and celebration bursts; do **not** introduce emojis or purple-on-dark neon clichés.
 5. **Accessibility & DOM rules:**
    - Never nest interactive elements (e.g., never put `.lex-item` clickable spans inside a `<button>`). Use `role="radio" tabindex="0"` on `<div>` containers (as done for `.rl-quiz-opt` and `.rp-option-card`) and ignore `e.target.closest('.lex-item')` in parent click/keydown handlers.
    - Never attach full-page re-renders on text input typing (use targeted DOM updates like `guide-search-results`).
