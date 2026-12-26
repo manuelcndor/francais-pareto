@@ -17,6 +17,7 @@ import {
   SIX_MONTH_PHASES
 } from '../src/data.js';
 import {
+  lexMatch,
   renderInteractiveFr,
   lookupLexicalItem,
   getExamplesForLexicalItem,
@@ -185,6 +186,11 @@ test('lexicon: 100% of clickable French tokens resolve and provide >= 2 authenti
       } else {
         const examples = getExamplesForLexicalItem(key);
         assert.ok(examples.every(ex => ex.es?.trim() && ex.es !== ex.fr), key);
+        for (const example of examples) {
+          const match = lexMatch(example.fr, key);
+          assert.ok(match?.answer, key);
+          assert.equal(match.before + match.answer + match.after, example.fr);
+        }
         if (new Set(examples.map(ex => ex.fr)).size < 2) {
           under2.set(key, examples.length);
         }

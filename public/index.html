@@ -6,6 +6,9 @@
   <title>Parlez — Français Pareto 80/20 · Programme 6 mois</title>
   <meta name="description" content="Cahier interactif d'immersion française A2 → B2 sur 6 mois selon le principe de Pareto 80/20 : Lecture & Audio, cartes SRS et dialogues réels." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23181715'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='19' font-weight='500' fill='%23faf9f5'%3EP%3C/text%3E%3Ccircle cx='24' cy='9' r='3' fill='%23c96442'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/parlez-192.png" />
+  <meta name="theme-color" content="#181715" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
@@ -36,7 +39,7 @@
           <button type="button" class="nav-item tab-btn" data-tab="listening" aria-selected="false">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
             <span class="nav-label">Lecture &amp; Audio</span>
-            <span id="nav-audio-pill" class="nav-count">0/6</span>
+            <span id="nav-audio-pill" class="nav-count">0/9</span>
           </button>
 
           <button type="button" class="nav-item tab-btn" data-tab="srs" aria-selected="false">
@@ -151,11 +154,16 @@
       </div>
 
       <div class="stage">
+        <div id="network-notice" class="notice-bar" role="status" hidden>Hors connexion · Tu peux continuer à étudier. L’écoute dépend des voix françaises installées sur ton appareil.</div>
+        <div id="storage-notice" class="notice-bar err" role="alert" hidden>Impossible d’enregistrer ta progression dans ce navigateur. Vérifie l’espace disponible et les autorisations de stockage.</div>
         <div id="auth-notice-slot"></div>
         <main id="view-root" class="fade-in"></main>
 
         <footer class="stage-footer">
-          <span id="sync-status-text">Progrès sauvegardé dans ce navigateur. Connecte-toi avec Google pour synchroniser tes appareils.</span>
+          <div class="stack-xs">
+            <span id="sync-status-text"></span>
+            <span id="offline-ready" hidden>Cours disponible hors connexion.</span>
+          </div>
           <button id="reset-progress-btn" type="button" class="text-link muted">Réinitialiser le progrès</button>
         </footer>
       </div>

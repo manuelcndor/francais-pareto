@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "lang": "fr",
+  "name": "Parlez — Français en six mois",
+  "short_name": "Parlez",
+  "description": "Lecture, dictées et révisions de français du niveau A2 au niveau B2.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf9f5",
+  "theme_color": "#181715",
+  "icons": [
+    { "src": "/parlez-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/parlez-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

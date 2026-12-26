@@ -37,7 +37,7 @@ app.use(
     lastModified: true,
     setHeaders(res, filePath) {
       const ext = path.extname(filePath).toLowerCase();
-      if (ext === '.html' || ext === '.js' || ext === '.css') {
+      if (ext === '.html' || ext === '.js' || ext === '.css' || ext === '.webmanifest') {
         // Always revalidate HTML and unversioned bundles with ETag so Cloud Run deploys never serve stale assets
         res.setHeader('Cache-Control', 'no-cache, must-revalidate');
       } else {

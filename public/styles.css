@@ -1783,3 +1783,41 @@ html[data-theme="dark"] .journal-head img { filter: invert(1) hue-rotate(180deg)
 @media (max-width: 360px) {
   .reading-modes .sub-tab { font-size: 12px; }
 }
+
+/* Carnet personnel */
+.lex-save { margin-block: 5px; }
+.lex-save button {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  color: var(--on-dark);
+  border: none;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.lex-save #book-add { border: 1px solid currentColor; padding-inline: 10px; border-radius: var(--radius-sm); }
+.lex-save #book-add:disabled { color: #f2ac94; opacity: 1; }
+.srs-mode-switch { flex-wrap: wrap; }
+.srs-mode-btn { min-height: 38px; }
+.book-phrase { font: 400 clamp(24px, 3vw, 34px)/1.35 var(--font-serif); overflow-wrap: anywhere; }
+.book-gap, .book-phrase .lex-mark { color: var(--accent-hover); }
+.book-index summary, #book-result summary { cursor: pointer; padding-block: 12px; }
+.book-line { padding: 8px 0; border-top: 1px solid var(--hairline); }
+.book-line button { min-height: 40px; }
+.book-line .lex-item { border: none; color: var(--ink); background: transparent; font: 21px var(--font-serif); }
+.book-line .lex-item:focus-visible { outline: 2px solid var(--accent); }
+@media (max-width: 480px) {
+  .srs-mode-btn { padding-inline: 6px; min-height: 42px; }
+  .srs-mode-switch { width: 100%; justify-content: space-between; }
+}
+
+#book-form[hidden] { display: none; }
+#book-show { color: var(--ink); min-height: 42px; }
+#book-input { min-width: 0; font-size: 16px; }
+#book-feedback:empty { margin-top: -18px; }
+@media (max-width: 480px) {
+  #notebook .cream-panel { padding: 16px; }
+  #book-form .btn { min-height: 42px; padding-inline: 12px; }
+}

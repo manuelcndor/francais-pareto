@@ -12,6 +12,12 @@ Application web interactive d'immersion en français conçue pour les hispanopho
 - **Double moteur audio (`src/audio.js`)** : voix françaises du navigateur (gratuites, instantanées) + support optionnel de **Gemini 3.8 Flash TTS** (clé API Google AI Studio conservée uniquement dans le navigateur).
 - **Synchronisation cloud optionnelle (`src/firebase.js`)** : local-first dans le navigateur + connexion Google (Firebase Auth + Firestore Enterprise) avec fusion automatique du progrès invité.
 
+## Carnet et étude hors connexion
+
+Dans le dictionnaire, choisis « Ajouter au carnet ». Dans **Cartes SRS → Mon carnet**, complète la phrase de mémoire. Si tu affiches la réponse, le mot revient deux minutes plus tard. Les phrases alternent au fil des révisions. Le carnet et les dictées restent dans ce navigateur, même avec un compte Google.
+
+Après la première ouverture en ligne sur HTTPS ou localhost, attends la mention « Cours disponible hors connexion » en bas de page. Tu peux alors rouvrir le cours sans réseau ou l’ajouter à l’écran d’accueil si ton navigateur le permet. L’écoute hors connexion dépend des voix françaises installées. Le service worker conserve uniquement les fichiers publics du cours. Il exclut les appels à Firebase, à Gemini et aux autres services externes.
+
 ## Développement local (Node.js 20+)
 
 ```bash
@@ -21,3 +27,5 @@ npm start        # Lance Express sur http://127.0.0.1:8080
 ```
 
 Voir [`AGENTS.md`](./AGENTS.md) pour la carte d'architecture, les invariants produit et les conventions de contribution (optimisé pour Codex).
+
+Pour le déploiement, exécute `npm run build` avant de publier le dossier `public/`. Les deux fichiers générés `app.js` et `sw.js` doivent provenir du même build. Les changements apportés au HTML, aux styles ou aux icônes nécessitent aussi un nouveau build.

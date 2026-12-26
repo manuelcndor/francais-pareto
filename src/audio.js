@@ -60,7 +60,7 @@ function loadGeminiConfig() {
     model: 'gemini-3.8-flash-lite-tts',
     voice: 'Aoede'
   };
-  if (typeof window === 'undefined' || !window.localStorage) return defaults;
+  if (typeof window === 'undefined') return defaults;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaults;
@@ -81,7 +81,7 @@ export function getGeminiConfig() {
 }
 
 export function isGeminiTtsActive() {
-  return Boolean(geminiConfig.enabled && geminiConfig.apiKey);
+  return Boolean(geminiConfig.enabled && geminiConfig.apiKey && globalThis.navigator?.onLine !== false);
 }
 
 export function saveGeminiConfig(patch) {
@@ -91,7 +91,7 @@ export function saveGeminiConfig(patch) {
   };
   geminiConfig.apiKey = (geminiConfig.apiKey || '').trim();
   if (!geminiConfig.apiKey) geminiConfig.enabled = false;
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(geminiConfig));
     } catch {}
@@ -103,7 +103,7 @@ export function saveGeminiConfig(patch) {
 export function clearGeminiKey() {
   geminiConfig.apiKey = '';
   geminiConfig.enabled = false;
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (typeof window !== 'undefined') {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {}
@@ -153,12 +153,10 @@ export function detectBrowserFrenchVoices(preferredName) {
   const all = window.speechSynthesis.getVoices() || [];
   frVoices = all
     .filter((v) => v.lang && v.lang.toLowerCase().startsWith('fr'))
+    .filter(v => globalThis.navigator?.onLine !== false || v.localService)
     .sort((a, b) => scoreBrowserVoice(b) - scoreBrowserVoice(a));
 
-  selectedBrowserVoice =
-    (preferredBrowserVoiceName && frVoices.find((v) => v.name === preferredBrowserVoiceName)) ||
-    frVoices[0] ||
-    null;
+  selectedBrowserVoice = availableVoice();
 
   if (typeof voicesListener === 'function') {
     try {
@@ -168,9 +166,13 @@ export function detectBrowserFrenchVoices(preferredName) {
   return { voices: frVoices, current: selectedBrowserVoice };
 }
 
+function availableVoice() {
+  return frVoices.find(v => v.name === preferredBrowserVoiceName) || frVoices[0] || null;
+}
+
 export function setBrowserVoiceByName(name) {
   preferredBrowserVoiceName = name || '';
-  selectedBrowserVoice = frVoices.find((v) => v.name === preferredBrowserVoiceName) || frVoices[0] || null;
+  selectedBrowserVoice = availableVoice();
   return selectedBrowserVoice;
 }
 

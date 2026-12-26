@@ -1502,7 +1502,7 @@ export function lookupLexicalItem(raw) {
   if (!raw) return null;
   const key = raw.trim().toLowerCase().replace(/’/g, "'");
   if (CHUNK_MAP.has(key)) return CHUNK_MAP.get(key);
-  if (WORD_LEXICON[key]) {
+  if (Object.hasOwn(WORD_LEXICON, key)) {
     const [es, pos, note] = WORD_LEXICON[key];
     return { term: raw.trim(), es, pos, note: note || '' };
   }
@@ -1510,7 +1510,7 @@ export function lookupLexicalItem(raw) {
   if (key.includes("'")) {
     const parts = key.split("'");
     const tail = parts[parts.length - 1];
-    if (tail && WORD_LEXICON[tail]) {
+    if (tail && Object.hasOwn(WORD_LEXICON, tail)) {
       const [es, pos, note] = WORD_LEXICON[tail];
       return { term: raw.trim(), es, pos, note: note || '' };
     }
@@ -1978,7 +1978,12 @@ const EXTRA_EXAMPLES = [
   { fr: "Il lit des récits courts sans sous-titres et ne traduit plus chaque phrase : il pense directement en français.", es: 'Lee relatos cortos sin subtítulos y ya no traduce cada frase: piensa directamente en francés.' },
   { fr: "Elle raconte ses voyages entre deux pays et compare les villes locales avec beaucoup d'enthousiasme.", es: 'Cuenta sus viajes entre dos países y compara las ciudades locales con mucho entusiasmo.' },
   { fr: "On peut débattre calmement, nuancer ses opinions et gérer des appels téléphoniques ou des situations imprévues.", es: 'Se puede debatir con calma, matizar las opiniones y gestionar llamadas telefónicas o situaciones imprevistas.' },
-  { fr: "Les salutations sont obligatoires en France : c'est la clé de la politesse pour briser la glace dans la vie sociale.", es: 'Los saludos son obligatorios en Francia: son la clave de la cortesía para romper el hielo en la vida social.' },
+  { fr: "Pour briser la glace, je lui ai demandé d’où elle venait.", es: 'Para romper el hielo, le pregunté de dónde venía.' },
+  { fr: "Tu connais un jeu pour briser la glace ?", es: '¿Conoces algún juego para romper el hielo?' },
+  { fr: "Un simple bonjour, c’est la base de la politesse.", es: 'Un simple saludo es la base de la cortesía.' },
+  { fr: "Les salutations changent selon les régions de France.", es: 'Los saludos cambian según la región de Francia.' },
+  { fr: "Les réservations sont obligatoires le samedi soir.", es: 'Es obligatorio reservar los sábados por la noche.' },
+  { fr: "La clé d’une vie sociale à Paris, c’est de sortir de chez soi.", es: 'La clave para tener vida social en París es salir de casa.' },
   { fr: "Pour les transports, ce conseil local est idéal : vérifie le prix et l'emplacement exact avant de partir.", es: 'Para los transportes, este consejo local es ideal: comprueba el precio y la ubicación exacta antes de salir.' },
   { fr: "Quel est son problème ? Il a un souci électrique, mais le propriétaire lui a proposé une solution disponible dès demain.", es: '¿Cuál es su problema? Tiene un fallo eléctrico, pero el propietario le propuso una solución disponible desde mañana.' },
   { fr: "Tu connais ta nouvelle collègue ? Oui, je t'invite à déjeuner avec elle : elle donne toujours de bonnes idées !", es: '¿Conoces a tu nueva compañera? Sí, te invito a almorzar con ella: ¡siempre da buenas ideas!' },
@@ -2303,10 +2308,10 @@ function escHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-export function highlightLexTerm(sentence, rawTerm) {
+export function lexMatch(sentence, rawTerm) {
   const rawSentence = String(sentence || '');
   const key = String(rawTerm || '').trim().replace(/’/g, "'");
-  if (!rawSentence || !key) return escHtml(rawSentence);
+  if (!rawSentence || !key) return null;
 
   const normSentence = rawSentence.replace(/’/g, "'");
   const lowerKey = key.toLowerCase();
@@ -2318,20 +2323,24 @@ export function highlightLexTerm(sentence, rawTerm) {
 
   for (const cand of candidates) {
     if (!cand) continue;
-    const trail = cand.endsWith("'") ? '' : '(?![A-Za-zÀ-ÖØ-öø-ÿ])';
-    const re = new RegExp(`(?<![A-Za-zÀ-ÖØ-öø-ÿ])${escapeRegex(cand)}${trail}`, 'i');
-    const m = re.exec(normSentence);
-    if (m) {
-      const start = m.index;
-      const end = start + m[0].length;
-      return (
-        escHtml(rawSentence.slice(0, start)) +
-        `<mark class="lex-mark">${escHtml(rawSentence.slice(start, end))}</mark>` +
-        escHtml(rawSentence.slice(end))
-      );
+    const match = makeWordRegex(cand).exec(normSentence);
+    if (match) {
+      const start = match.index;
+      const end = start + match[0].length;
+      return {
+        before: rawSentence.slice(0, start),
+        answer: rawSentence.slice(start, end),
+        after: rawSentence.slice(end)
+      };
     }
   }
-  return escHtml(rawSentence);
+  return null;
+}
+
+export function highlightLexTerm(sentence, rawTerm) {
+  const match = lexMatch(sentence, rawTerm);
+  if (!match) return escHtml(sentence);
+  return escHtml(match.before) + `<mark class="lex-mark">${escHtml(match.answer)}</mark>` + escHtml(match.after);
 }
 
 export function renderInteractiveFr(text) {

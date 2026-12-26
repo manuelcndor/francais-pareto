@@ -1,3 +1,4 @@
+import { loadNotebook, notebookSession, notebookPanel, bindNotebook, termKey } from './notebook.js';
 import { dictationPanel, bindDictation } from './dictation.js';
 import { DEFAULT_COURSE_DAYS, MAX_COURSE_DAYS, computeNextSchedule, formatScheduleLabel, getCurrentPhase, isRetry, retriesFor, isQuizComplete, suggestStory, dayPractice, registerPractice, newCardAllowance, dailyPlan } from './study.js';
 import {
@@ -49,10 +50,9 @@ import {
   saveProfileDoc,
   saveSrsReviewDoc,
   saveActivityLogDoc,
-  resetUserCloudProgress,
-  getLocalDateKey,
-  mergeGuestWithCloudState
+  resetUserCloudProgress
 } from './firebase.js';
+import { getLocalDateKey, mergeGuestWithCloudState, parseActivitiesArray } from './sync.js';
 
 const LOCAL_STATE_KEY = 'parlez_study_state_v2';
 const THEME_STORAGE_KEY = 'parlez_theme_v1';
@@ -81,14 +81,6 @@ const ICONS = {
 // ============================================================================
 // PURE SRS SCHEDULING & DATE HELPERS (EXPORTED FOR UNIT TESTING)
 // ============================================================================
-function safeLocalDateKey(date = new Date()) {
-  if (typeof getLocalDateKey === 'function') return getLocalDateKey(date);
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 function calendarDayDiff(fromDateKey, toDateKey) {
   const re = /^(\d{4})-(\d{2})-(\d{2})$/;
   const m1 = re.exec(String(fromDateKey || ''));
@@ -134,7 +126,7 @@ function createInitialState() {
     speechRate: 1.0,
     voiceName: '',
     streak: 1,
-    lastActiveDate: safeLocalDateKey(),
+    lastActiveDate: getLocalDateKey(),
     updatedAt: '',
     srs: {},
     completedDays: {},
@@ -143,6 +135,7 @@ function createInitialState() {
     completedListening: {},
     practice: {},
     dictations: {},
+    notebook: [],
     srsFilter: 'all',
     srsMode: 'listen', // 'listen' (Audio FR -> Sens) | 'produce' (ES -> FR)
     guideSearch: ''
@@ -170,7 +163,7 @@ function loadLocalState() {
       ? Math.min(upgradedDays, Math.max(1, Math.round(Number(parsed.currentDay)))) : base.currentDay;
     const practice = parsed.practice && typeof parsed.practice === 'object' ? parsed.practice : {};
     // Older clients saved only a count, with no exercise IDs.
-    const legacyCount = Math.min(4, Math.max(0, Number(parsed.dailyBuilderLog?.[safeLocalDateKey()]) || 0));
+    const legacyCount = Math.min(4, Math.max(0, Number(parsed.dailyBuilderLog?.[getLocalDateKey()]) || 0));
     if (!practice[currentDay] && legacyCount) {
       practice[currentDay] = { exercises: Array.from({ length: legacyCount }, (_, i) => 'legacy-' + i) };
     }
@@ -191,11 +184,13 @@ function loadLocalState() {
       completedScenarios: parsed.completedScenarios && typeof parsed.completedScenarios === 'object' ? parsed.completedScenarios : {},
       completedListening: parsed.completedListening && typeof parsed.completedListening === 'object' ? parsed.completedListening : {},
       practice,
+      notebook: loadNotebook(parsed.notebook),
       dictations: parsed.dictations && typeof parsed.dictations === 'object' ? parsed.dictations : {},
       srsFilter: typeof parsed.srsFilter === 'string' ? parsed.srsFilter : 'all',
       srsMode: parsed.srsMode === 'produce' ? 'produce' : 'listen'
     };
   } catch {
+    document.getElementById('storage-notice').hidden = false;
     return base;
   }
 }
@@ -220,11 +215,15 @@ function saveLocalState() {
       completedListening: state.completedListening,
       practice: state.practice,
       dictations: state.dictations,
+      notebook: state.notebook,
       srsFilter: state.srsFilter,
       srsMode: state.srsMode
     };
     window.localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(snapshot));
-  } catch {}
+    document.getElementById('storage-notice').hidden = true;
+  } catch {
+    document.getElementById('storage-notice').hidden = false;
+  }
 }
 
 function touchLocalState() {
@@ -233,7 +232,7 @@ function touchLocalState() {
 }
 
 function applyLocalStreakCheck() {
-  const today = safeLocalDateKey();
+  const today = getLocalDateKey();
   if (!state.lastActiveDate || state.lastActiveDate === today) {
     state.lastActiveDate = today;
     return false;
@@ -259,6 +258,7 @@ let cloudSyncGen = 0;
 let lastAuthRenderKey = '';
 
 // Ephemeral SRS view state
+let notebookOpen = false;
 let srsQueue = [];
 let srsHiddenNewCount = 0;
 let srsExtraNewUnlocked = 0;
@@ -401,7 +401,7 @@ function applyTheme(next, persist = true) {
     const mobIcon = document.getElementById('mobile-theme-icon');
     if (mobIcon) mobIcon.innerHTML = nextIcon;
   }
-  if (persist && typeof window !== 'undefined' && window.localStorage) {
+  if (persist && typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, themeMode);
     } catch {}
@@ -449,6 +449,7 @@ function openLexPopover(targetEl, rawTerm) {
     : '';
   const examples = getExamplesForLexicalItem(rawTerm, contextText, 2);
 
+  const saved = state.notebook.some(row => termKey(row.term) === termKey(rawTerm));
   const examplesHtml =
     examples.length > 0
       ? `
@@ -489,10 +490,29 @@ function openLexPopover(targetEl, rawTerm) {
     </div>
     <div class="lex-popover-es" lang="es">${esc(entry.es)}</div>
     ${entry.note ? `<div class="lex-popover-note">${esc(entry.note)}</div>` : ''}
+    <div class="row-between lex-save">
+      <button type="button" id="book-add" ${saved ? 'disabled' : ''}>${saved ? 'Dans le carnet' : 'Ajouter au carnet'}</button>
+      <button type="button" id="book-open">Mon carnet ${ICONS.arrowRight}</button>
+    </div>
     ${examplesHtml}
   `;
 
   document.body.appendChild(pop);
+  pop.querySelector('#book-add').onclick = e => {
+    state.notebook.push({ term: rawTerm, meta: null });
+    saveLocalState();
+    e.currentTarget.disabled = true;
+    e.currentTarget.textContent = 'Dans le carnet';
+    pop.querySelector('#book-open').focus({ preventScroll: true });
+  };
+  pop.querySelector('#book-open').onclick = () => {
+    stopStoryPlayback(true, true);
+    state.tab = 'srs';
+    notebookOpen = true;
+    initSrsQueue();
+    render();
+    document.querySelector('[data-srs-mode="book"]').focus();
+  };
 
   pop.querySelector('.lex-popover-audio')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1066,6 +1086,7 @@ function safeReconcileRender() {
   // Avoid disrupting active playback, open popovers, or open modals during background cloud sync
   const isBusyInteracting =
     voiceModalOpen ||
+    (state.tab === 'srs' && notebookOpen) ||
     Boolean(document.getElementById('lex-popover')) ||
     (state.tab === 'listening' && (rlPlaying || rlPaused || rlDisplayMode === 'dict')) ||
     (state.tab === 'guide' && document.activeElement?.id === 'guide-search-input') ||
@@ -1077,37 +1098,6 @@ function safeReconcileRender() {
   } else {
     render();
   }
-}
-
-function parseCloudActivityLogs(logs) {
-  const completedDays = {};
-  const completedExercises = {};
-  const completedScenarios = {};
-  const completedListening = {};
-  const taskKeys = ['listening', 'srs', 'builder', 'mission'];
-
-  if (Array.isArray(logs)) {
-    for (const row of logs) {
-      if (!row || !row.activityType || !row.itemId) continue;
-      if (row.activityType === 'listening' && row.completed) {
-        completedListening[row.itemId] = Math.max(completedListening[row.itemId] ?? 0, Number(row.score) || 0);
-      } else if (row.activityType === 'exercise' && row.completed) {
-        completedExercises[row.itemId] = true;
-      } else if (row.activityType === 'scenario' && row.completed) {
-        completedScenarios[row.itemId] = Math.max(completedScenarios[row.itemId] ?? 0, Number(row.score) || 0);
-      } else if (row.activityType === 'daily_task') {
-        const [dayStr, taskKey] = String(row.itemId).split('_');
-        const dayNum = parseInt(dayStr, 10);
-        if (!Number.isNaN(dayNum) && taskKey && taskKeys.includes(taskKey)) {
-          if (!completedDays[dayNum]) {
-            completedDays[dayNum] = { listening: false, srs: false, builder: false, mission: false };
-          }
-          completedDays[dayNum][taskKey] = Boolean(row.completed);
-        }
-      }
-    }
-  }
-  return { completedDays, completedExercises, completedScenarios, completedListening };
 }
 
 function initAuthSubscription() {
@@ -1197,7 +1187,7 @@ function initAuthSubscription() {
           saveLocalState();
           uploadMergedDiffToCloud(user.uid, { ...res, mergedState: state });
         } else {
-          const parsed = parseCloudActivityLogs(logs);
+          const parsed = parseActivitiesArray(logs);
           state.completedDays = parsed.completedDays;
           state.completedExercises = parsed.completedExercises;
           state.completedScenarios = parsed.completedScenarios;
@@ -1642,7 +1632,7 @@ function renderChrome() {
     lastAuthRenderKey = authKey;
     const authSlot = document.getElementById('auth-slot');
     const mobileAuthSlot = document.getElementById('mobile-auth-slot');
-    const syncStatus = document.getElementById('sync-status-text');
+
 
     if (currentUser) {
       const firstName = (currentUser.displayName || currentUser.email || 'Compte').split(' ')[0];
@@ -1671,7 +1661,6 @@ function renderChrome() {
       }
       document.getElementById('sign-out-btn')?.addEventListener('click', () => signOutUser().catch(() => {}));
       document.getElementById('mobile-sign-out-btn')?.addEventListener('click', () => signOutUser().catch(() => {}));
-      if (syncStatus) syncStatus.textContent = `Synchronisé avec ${currentUser.email || firstName}.`;
     } else {
       if (authSlot) {
         authSlot.innerHTML = `<button id="sign-in-btn" type="button" class="btn btn-ink btn-sm" style="width:100%;">Se connecter avec Google</button>`;
@@ -1681,9 +1670,14 @@ function renderChrome() {
       }
       document.getElementById('sign-in-btn')?.addEventListener('click', () => triggerGoogleSignIn());
       document.getElementById('mobile-sign-in-btn')?.addEventListener('click', () => triggerGoogleSignIn());
-      if (syncStatus) syncStatus.textContent = 'Progrès sauvegardé dans ce navigateur. Connecte-toi avec Google pour synchroniser entre appareils.';
     }
   }
+
+  const syncStatus = document.getElementById('sync-status-text');
+  syncStatus.hidden = !navigator.onLine || !document.getElementById('storage-notice').hidden;
+  syncStatus.textContent = currentUser
+    ? 'Compte connecté · ' + (currentUser.email || currentUser.displayName || 'Google')
+    : 'Progression locale. Connecte-toi avec Google pour synchroniser tes appareils.';
 
   const noticeSlot = document.getElementById('auth-notice-slot');
   if (noticeSlot) {
@@ -2118,8 +2112,24 @@ function renderListeningView() {
 // ============================================================================
 // VIEW 3: CARTES SRS (ÉCOUTE RÉELLE + PRODUCTION + INTERVALLES 6 MOIS)
 // ============================================================================
-function renderSrsView() {
-  const now = Date.now();
+function renderSrsView(now, session) {
+  const mode = notebookOpen ? 'book' : state.srsMode;
+  const modes = { listen: 'Écoute FR → ES', produce: 'ES → FR', book: 'Mon carnet' };
+  const header = `<header class="row-between" style="align-items:flex-end;">
+    <div class="stack-xs">
+      <span class="eyebrow">Répétition espacée · ${notebookOpen ? 'Vocabulaire personnel' : CARDS.length + ' blocs essentiels'}</span>
+      <h1 class="display-title">Cartes SRS</h1>
+    </div>
+    <div class="srs-mode-switch" role="group" aria-label="Mode d’étude SRS">
+      ${Object.entries(modes).map(([key, label]) => `
+        <button type="button" class="srs-mode-btn ${mode === key ? 'active' : ''}"
+          aria-pressed="${mode === key}" data-srs-mode="${key}">${label}</button>`).join('')}
+    </div>
+  </header>`;
+  if (notebookOpen) {
+    const schedule = delay => { retryTimer = setTimeout(render, Math.min(delay, 2147483647)); };
+    return `<div class="stack-md">${header}${notebookPanel(state.notebook, { esc, session, schedule })}</div>`;
+  }
   const { ready, next } = retriesFor(CARDS, state.srs, state.srsFilter, now);
   for (const card of ready) {
     if (!srsQueue.includes(card)) srsQueue.push(card);
@@ -2280,19 +2290,7 @@ function renderSrsView() {
     `;
   }
 
-  return `
-    <div class="stack-md">
-      <header class="row-between" style="align-items:flex-end;">
-        <div class="stack-xs">
-          <span class="eyebrow">Répétition espacée · ${CARDS.length} blocs essentiels</span>
-          <h1 class="display-title">Cartes SRS</h1>
-        </div>
-        <div class="srs-mode-switch" role="group" aria-label="Mode d’étude SRS">
-          <button type="button" class="srs-mode-btn ${isListenMode ? 'active' : ''}" data-srs-mode="listen">Écoute FR → ES</button>
-          <button type="button" class="srs-mode-btn ${!isListenMode ? 'active' : ''}" data-srs-mode="produce">ES → FR</button>
-        </div>
-      </header>
-
+  return `<div class="stack-md">${header}
       <div class="sub-tabs">
         ${catKeys
           .map((k) => {
@@ -2735,20 +2733,22 @@ function render() {
   const root = document.getElementById('view-root');
   if (!root) return;
 
+  const now = Date.now();
+  const session = state.tab === 'srs' && notebookOpen ? notebookSession(state.notebook, now) : null;
   if (state.tab === 'sprint') root.innerHTML = renderSprintView();
   else if (state.tab === 'listening') root.innerHTML = renderListeningView();
-  else if (state.tab === 'srs') root.innerHTML = renderSrsView();
+  else if (state.tab === 'srs') root.innerHTML = renderSrsView(now, session);
   else if (state.tab === 'builder') root.innerHTML = renderBuilderView();
   else if (state.tab === 'roleplay') root.innerHTML = renderRoleplayView();
   else if (state.tab === 'guide') root.innerHTML = renderGuideView();
 
-  bindViewEvents();
+  bindViewEvents(session);
   if (state.tab === 'listening') {
     syncListeningPlaybackUI(false);
   }
 }
 
-function bindViewEvents() {
+function bindViewEvents(session) {
   const root = document.getElementById('view-root');
   if (!root) return;
 
@@ -2757,6 +2757,7 @@ function bindViewEvents() {
   root.querySelectorAll('.jump-srs-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       stopStoryPlayback(true, true);
+      notebookOpen = false;
       state.srsFilter = btn.dataset.cat || 'all';
       state.tab = 'srs';
       initSrsQueue();
@@ -3072,18 +3073,30 @@ function bindViewEvents() {
   if (state.tab === 'srs') {
     root.querySelectorAll('.srs-mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextMode = btn.dataset.srsMode === 'listen' ? 'listen' : 'produce';
-        if (state.srsMode === nextMode) return;
+        const nextMode = btn.dataset.srsMode;
+        if ((notebookOpen ? 'book' : state.srsMode) === nextMode) return;
+        stopAllAudio();
+        notebookOpen = nextMode === 'book';
+        if (notebookOpen) {
+          render();
+          root.querySelector('[data-srs-mode="book"]').focus();
+          return;
+        }
         state.srsMode = nextMode;
         srsFlipped = false;
         touchLocalState();
         render();
+        root.querySelector('[aria-pressed="true"].srs-mode-btn').focus();
         if (state.srsMode === 'listen' && srsQueue[0]) {
           speakFr(getCardAudioFr(srsQueue[0]));
         }
       });
     });
 
+    if (notebookOpen) {
+      bindNotebook(root, state.notebook, { session, esc, save: saveLocalState, refresh: render, play: speakFr });
+      return;
+    }
     root.querySelectorAll('.srs-cat-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.srsFilter = btn.dataset.cat;
@@ -3381,6 +3394,23 @@ function initApp() {
     renderAudioStatus();
   });
 
+  const updateConnection = () => {
+    document.getElementById('network-notice').hidden = navigator.onLine;
+    detectFrenchVoice();
+    renderChrome();
+    if (state.tab === 'listening') updateListeningConsoleTextOnly();
+  };
+  window.addEventListener('online', updateConnection);
+  window.addEventListener('offline', updateConnection);
+  document.getElementById('network-notice').hidden = navigator.onLine;
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('/sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then(() => { document.getElementById('offline-ready').hidden = false; })
+      .catch(() => {
+        // Private browsing may disallow Cache Storage. The online app still works.
+      });
+  }
   detectFrenchVoice();
   applyLocalStreakCheck();
 
@@ -3413,7 +3443,7 @@ function initApp() {
       closeLexPopover(true);
       return;
     }
-    if (voiceModalOpen) return;
+    if (voiceModalOpen || e.target.closest?.('#lex-popover')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     const focusedLex = document.activeElement?.closest?.('.lex-item');
@@ -3456,7 +3486,7 @@ function initApp() {
     }
 
     // SRS keyboard ergonomics
-    if (state.tab !== 'srs') return;
+    if (state.tab !== 'srs' || notebookOpen) return;
     const c = srsQueue[0];
     if (!c) return;
 
