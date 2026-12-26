@@ -259,6 +259,7 @@ test('server.js HTTP smoke test: /healthz, / (HTML + security headers), and 404 
     assert.equal(homeRes.status, 200);
     assert.equal(homeRes.headers.get('x-content-type-options'), 'nosniff');
     assert.ok(homeRes.headers.get('content-security-policy'), 'Missing CSP header');
+    assert.match(homeRes.headers.get('permissions-policy'), /camera=\(\), microphone=\(self\), geolocation=\(\)/);
     const homeHtml = await homeRes.text();
     assert.match(homeHtml, /<html lang="fr">/);
 

@@ -1,3 +1,4 @@
+import { studioButton, openStudio } from './studio.js';
 import { suggestDialogue, startDialogue, currentLine, pickResponse, advanceDialogue, dialogueResult } from './dialogue.js';
 import { loadNotebook, notebookSession, notebookPanel, bindNotebook, termKey } from './notebook.js';
 import { dictationPanel, bindDictation } from './dictation.js';
@@ -1077,7 +1078,7 @@ function uploadMergedDiffToCloud(uid, mergeResult) {
 function safeReconcileRender() {
   // Avoid disrupting active playback, open popovers, or open modals during background cloud sync
   const isBusyInteracting =
-    voiceModalOpen ||
+    voiceModalOpen || Boolean(document.getElementById('studio')) ||
     (state.tab === 'roleplay' && (dialogue.draft || dialogue.pending || document.activeElement?.closest('.dialogue'))) ||
     (state.tab === 'srs' && notebookOpen) ||
     Boolean(document.getElementById('lex-popover')) ||
@@ -2015,7 +2016,7 @@ function renderListeningView() {
         `
         : `
           <div class="stack-xs">
-            <div class="text-xs muted">Clique sur n’importe quel mot ou expression pour voir son sens en espagnol et 2 exemples ; clique sur l’icône audio pour écouter la phrase.</div>
+            <div class="text-xs muted">Clique sur n’importe quel mot ou expression pour voir son sens en espagnol et 2 exemples ; utilise le micro pour travailler ta prononciation.</div>
             <article style="border-top:1px solid var(--hairline);">
               ${story.lines
                 .map((line, idx) => {
@@ -2032,7 +2033,10 @@ function renderListeningView() {
                             <span style="color:var(--accent);">Oral :</span> ${renderInteractiveFr(line.oralNote)}
                           </div>
                         </div>
-                        <button type="button" class="rl-line-play-btn icon-btn" data-idx="${idx}" aria-label="Écouter la phrase ${idx + 1}" title="Écouter toute la phrase">${ICONS.volume}</button>
+                        <div class="line-actions">
+                          <button type="button" class="rl-line-play-btn icon-btn" data-idx="${idx}" aria-label="Écouter la phrase ${idx + 1}" title="Écouter toute la phrase">${ICONS.volume}</button>
+                          ${studioButton(line.fr, esc)}
+                        </div>
                       </div>
                     </div>
                   `;
@@ -2533,6 +2537,7 @@ function renderRoleplayView() {
               ${translation(pending.model.es)}
               <div class="row">
                 ${audioBtnHtml(pending.model.fr, 'Écouter le modèle', false)}
+                ${studioButton(pending.model.fr, esc, 'Prononciation')}
                 <button type="button" id="rp-continue-btn" class="btn btn-ink">
                   ${index + 1 === turns.length ? 'Voir le résultat' : 'Tour suivant'} ${ICONS.arrowRight}
                 </button>
@@ -2572,7 +2577,7 @@ function renderRoleplayView() {
             <div class="text-sm">${renderInteractiveFr(choice.feedback)}</div>
             ${choice.score < 2 ? `<div class="french-prose">${renderInteractiveFr(model.fr)}</div>` : ''}
             ${translation(model.es)}
-            <div>${audioBtnHtml(model.fr, 'Écouter le modèle', false)}</div>
+            <div class="row">${audioBtnHtml(model.fr, 'Écouter le modèle', false)}${studioButton(model.fr, esc, 'Prononciation')}</div>
           </div>`).join('')}
       </details>` : ''}
     </div>
@@ -2729,6 +2734,14 @@ function bindViewEvents(session) {
   if (!root) return;
 
   bindSpeakButtons(root);
+  root.querySelectorAll('[data-studio]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      closeLexPopover(false);
+      stopStoryPlayback();
+      openStudio(btn, state.speechRate);
+    };
+  });
 
   root.querySelectorAll('.jump-srs-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2955,7 +2968,7 @@ function bindViewEvents(session) {
 
     root.querySelectorAll('.rl-line-row').forEach((el) => {
       el.addEventListener('click', (e) => {
-        if (e.target.closest('.lex-item') || e.target.closest('.rl-line-play-btn')) return;
+        if (e.target.closest('.lex-item, .line-actions')) return;
         const idx = parseInt(el.dataset.idx, 10);
         const btn = el.querySelector('.rl-line-play-btn');
         playSingleStoryLine(idx, btn || el);
@@ -3382,6 +3395,7 @@ function initApp() {
 
   // Global keyboard shortcuts (never hijack Cmd/Ctrl/Alt browser shortcuts!)
   document.addEventListener('keydown', (e) => {
+    if (document.getElementById('studio')) return;
     if (e.key === 'Escape') {
       if (voiceModalOpen) {
         closeVoiceModal();

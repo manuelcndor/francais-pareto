@@ -18,6 +18,15 @@ La séance du jour propose un dialogue adapté au mois en cours. Après les nouv
 
 Écoute la réplique, réponds à voix haute et note ta formulation si tu le souhaites. Compare ensuite les trois réponses et écoute le modèle. Seul ton choix est évalué. Le brouillon reste en mémoire pour cette tentative, sans enregistrement du micro ni envoi au serveur. Tu peux reprendre uniquement les réponses à améliorer sans modifier ton meilleur score.
 
+## Prononciation
+
+Dans **Lecture & Audio → Texte** ou **Bilingue**, choisis le micro à côté d’une phrase. Dans **Dialogues**, ouvre « Prononciation » après avoir choisi ta réponse. Écoute le modèle puis essaie l’un des deux modes.
+
+- **Ma voix** permet de réécouter une prise de 20 secondes maximum. La durée et les pauses sont estimées à partir du volume et peuvent être faussées par le bruit. La prise reste en mémoire sur ton appareil et disparaît à la fermeture ou au changement d’onglet.
+- **Mots reconnus** démarre une nouvelle écoute uniquement avec « Parler et vérifier ». Le navigateur peut transmettre cette prise à son service de reconnaissance vocale. Parlez compare la transcription au modèle en français et indique les écarts. Ce résultat dépend du navigateur et ne mesure pas la qualité de chaque phonème. Parlez ne sauvegarde ni la voix ni la transcription.
+
+Le micro nécessite HTTPS ou localhost et ton autorisation. La disponibilité de la reconnaissance dépend du navigateur. Les conseils et les modèles restent accessibles sans micro.
+
 ## Carnet et étude hors connexion
 
 Dans le dictionnaire, choisis « Ajouter au carnet ». Dans **Cartes SRS → Mon carnet**, complète la phrase de mémoire. Si tu affiches la réponse, le mot revient deux minutes plus tard. Les phrases alternent au fil des révisions. Le carnet et les dictées restent dans ce navigateur, même avec un compte Google.
