@@ -1,3 +1,4 @@
+import { suggestDialogue, startDialogue, currentLine, pickResponse, advanceDialogue, dialogueResult } from './dialogue.js';
 import { loadNotebook, notebookSession, notebookPanel, bindNotebook, termKey } from './notebook.js';
 import { dictationPanel, bindDictation } from './dictation.js';
 import { DEFAULT_COURSE_DAYS, MAX_COURSE_DAYS, computeNextSchedule, formatScheduleLabel, getCurrentPhase, isRetry, retriesFor, isQuizComplete, suggestStory, dayPractice, registerPractice, newCardAllowance, dailyPlan } from './study.js';
@@ -277,16 +278,7 @@ let currentShuffledBank = [];
 let currentBankExId = null;
 
 // Ephemeral Roleplay view state
-let activeScenarioId = SCENARIOS[0].id;
-let rpTurn = 0;
-let rpHistory = [];
-let rpScore = 0;
-let rpFinished = false;
-let rpShowOral = false;
-let rpShowTranslation = false;
-let rpShuffledKey = '';
-let rpShuffledOptions = [];
-let rpPendingBeat = null;
+let dialogue = startDialogue(SCENARIOS[0], shuffle);
 
 // Ephemeral Reading & Listening studio state
 let activeStoryId = LISTENING_STORIES[0].id;
@@ -1086,6 +1078,7 @@ function safeReconcileRender() {
   // Avoid disrupting active playback, open popovers, or open modals during background cloud sync
   const isBusyInteracting =
     voiceModalOpen ||
+    (state.tab === 'roleplay' && (dialogue.draft || dialogue.pending || document.activeElement?.closest('.dialogue'))) ||
     (state.tab === 'srs' && notebookOpen) ||
     Boolean(document.getElementById('lex-popover')) ||
     (state.tab === 'listening' && (rlPlaying || rlPaused || rlDisplayMode === 'dict')) ||
@@ -1719,6 +1712,7 @@ function nextStepButton() {
 function renderSprintView() {
   const m = computeMetrics();
   const phase = getCurrentPhase(state.currentDay, state.daysLeft);
+  const scene = suggestDialogue(SCENARIOS, phase.month, state.currentDay, state.completedScenarios);
   const suggested = suggestStory(LISTENING_STORIES, phase.month, state.completedListening);
   const mission = DAILY_MISSIONS[(state.currentDay - 1) % DAILY_MISSIONS.length];
   const dayTasks = state.completedDays[state.currentDay] || { listening: false, srs: false, builder: false, mission: false };
@@ -1789,15 +1783,18 @@ function renderSprintView() {
             <button type="button" class="jump-srs-btn btn ${action('srs')} btn-sm" data-cat="all">Réviser</button>
           </div>
 
-          <div class="ruled-row ${dayTasks.builder ? 'done' : ''}">
+          <div class="ruled-row expression-row ${dayTasks.builder ? 'done' : ''}">
             <label class="row" style="align-items:flex-start;flex:1;min-width:0;cursor:pointer;gap:12px;">
               <input type="checkbox" class="day-task-cb ruled-check" data-task="builder" ${dayTasks.builder ? 'checked' : ''} />
               <div class="stack-xs" style="gap:2px;">
                 <span class="ruled-title">Expression <small>${durations.builder} min</small> ${todayBuilderCount > 0 ? `<span class="mono text-xs muted">(${Math.min(4, todayBuilderCount)}/4 aujourd’hui)</span>` : ''}</span>
-                <span class="text-xs muted">Construis 4 phrases différentes ou termine un dialogue.</span>
+                <span class="text-xs muted">Construis 4 phrases ou termine ce dialogue.</span>
               </div>
             </label>
-            <button type="button" class="jump-tab-btn btn ${action('builder')} btn-sm" data-goto="builder">Pratiquer</button>
+            <button type="button" class="jump-tab-btn btn ${action('builder')} btn-sm" data-goto="builder">Phrases</button>
+            <button type="button" class="jump-tab-btn daily-dialogue" data-goto="roleplay" data-dialogue="${esc(scene.id)}">
+              <span>Dialogue · ${esc(scene.title)}</span> ${ICONS.arrowRight}
+            </button>
           </div>
         </div>
       </section>
@@ -2464,141 +2461,120 @@ function renderBuilderView() {
 // ============================================================================
 // VIEW 5: SIMULATEUR DE DIALOGUES (IMMERSION EN FRANÇAIS)
 // ============================================================================
-function startScenario(id) {
-  activeScenarioId = id;
-  rpTurn = 0;
-  rpHistory = [];
-  rpScore = 0;
-  rpFinished = false;
-  rpShuffledKey = '';
-  rpShuffledOptions = [];
-  rpPendingBeat = null;
-}
-
-function getShuffledRoleplayOptions(scenario, turnIdx) {
-  const key = `${scenario.id}_${turnIdx}`;
-  if (rpShuffledKey !== key) {
-    rpShuffledKey = key;
-    const turn = scenario.turns[turnIdx];
-    rpShuffledOptions = turn ? shuffle(turn.options.map((opt, origIdx) => ({ ...opt, origIdx }))) : [];
-  }
-  return rpShuffledOptions;
-}
-
 function renderRoleplayView() {
-  const scenario = SCENARIOS.find((s) => s.id === activeScenarioId) || SCENARIOS[0];
-  const currentTurnObj = scenario.turns[rpTurn];
-  const maxScore = scenario.turns.length * 2;
-  const shuffledOpts = !rpFinished && currentTurnObj ? getShuffledRoleplayOptions(scenario, rpTurn) : [];
+  const { scenario, history, oral, translated, pending, turns, choices, review } = dialogue;
+  const completed = SCENARIOS.filter(sc => state.completedScenarios[sc.id] != null).length;
+  const translation = text => translated ? `<div lang="es" class="text-sm muted">${esc(text)}</div>` : '';
+  const draftNote = text => text ? `<div class="rp-note text-sm"><span class="eyebrow">Ton brouillon</span><p>${esc(text)}</p></div>` : '';
+  const index = history.length;
+  const turn = turns[index];
+  const line = currentLine(dialogue);
+  const result = dialogueResult(dialogue);
+  const grade = score => ['À retravailler', 'Réponse partielle', 'Réponse adaptée'][score];
 
   return `
-    <div class="stack-lg">
+    <div class="stack-md dialogue">
+      <details class="rp-picker">
+        <summary>Dialogues <span class="mono text-xs muted">${completed}/${SCENARIOS.length} terminés</span></summary>
+        ${[...SCENARIOS].sort((a,b) => a.month - b.month).map(sc => {
+          const best = state.completedScenarios[sc.id];
+          return `<button type="button" class="rp-select-btn" data-id="${sc.id}" aria-current="${sc === scenario}">
+            <span class="mono text-xs">Mois ${sc.month}</span>
+            <span>${esc(sc.title)}</span>
+            <span class="mono text-xs">${best == null ? esc(sc.level) : best + ' %'}</span>
+          </button>`;
+        }).join('')}
+      </details>
       <header class="stack-xs">
-        <span class="eyebrow">Simulateur en situation réelle · ${SCENARIOS.length} scénarios</span>
-        <h1 class="display-title">${renderInteractiveFr(scenario.title)}</h1>
-        <p style="margin:0;" class="text-sm muted">${renderInteractiveFr(scenario.context)}</p>
+        <div class="row-between">
+          <span class="eyebrow">Mois ${scenario.month} · ${esc(scenario.level)}</span>
+          ${result ? '' : '<button type="button" id="rp-restart-btn" class="text-link muted text-xs">Recommencer</button>'}
+        </div>
+        <h1 class="display-title" id="rp-title" tabindex="-1">${renderInteractiveFr(scenario.title)}</h1>
+        <p class="text-sm muted">${renderInteractiveFr(scenario.context)}</p>
       </header>
 
-      <div class="sub-tabs">
-        ${SCENARIOS.map((sc) => {
-          const active = sc.id === scenario.id;
-          const best = state.completedScenarios[sc.id];
-          return `<button type="button" class="rp-select-btn sub-tab ${active ? 'active' : ''}" data-id="${esc(sc.id)}">${esc(sc.title)}${typeof best === 'number' ? ` <span class="mono text-xs" style="color:var(--success);">${best}%</span>` : ''}</button>`;
-        }).join('')}
+      <div class="row rp-settings">
+        <button type="button" id="rp-toggle-oral" aria-pressed="${oral}" class="btn btn-secondary btn-sm">Registre · ${oral ? 'Familier' : 'Courant'}</button>
+        <button type="button" id="rp-toggle-es" aria-pressed="${translated}" class="btn btn-secondary btn-sm">Traduction ES · ${translated ? 'Visible' : 'Masquée'}</button>
       </div>
 
-      <div class="row-between">
-        <div class="row">
-          <button type="button" id="rp-toggle-oral" class="btn btn-secondary btn-sm">Registre : ${rpShowOral ? 'Oral rapide' : 'Clair'}</button>
-          <button type="button" id="rp-toggle-es" class="btn btn-secondary btn-sm">Traduction ES : ${rpShowTranslation ? 'Visible' : 'Masquée'}</button>
-        </div>
-        <button type="button" id="rp-restart-btn" class="text-link muted text-xs">Recommencer le dialogue</button>
-      </div>
-
-      <!-- Transcript -->
-      ${rpHistory.length > 0
-        ? `<div class="stack-sm" style="border-top:1px solid var(--hairline);padding-top:16px;">
-            ${rpHistory
-              .map(
-                (item) => `
-                <div class="stack-xs" style="padding-bottom:14px;border-bottom:1px solid var(--hairline);">
-                  <div>
-                    <span class="eyebrow">${esc(scenario.npcName)}</span>
-                    <div class="french-prose" style="font-size:17px;">« ${renderInteractiveFr(rpShowOral ? item.npcOral : item.npcFr)} »</div>
-                  </div>
-                  <div class="notice-bar ${item.score === 2 ? 'ok' : item.score === 1 ? 'warn' : 'err'} stack-xs" style="margin-top:4px;">
-                    <span class="text-xs font-semibold">Toi · ${item.score === 2 ? 'Naturel en France' : item.score === 1 ? 'Correct A2' : 'À améliorer'}</span>
-                    <div class="french-prose" style="font-size:16.5px;">${renderInteractiveFr(item.userFr)}</div>
-                    <div class="text-xs body-text">${renderInteractiveFr(item.feedback)}</div>
-                  </div>
-                </div>
-              `
-              )
-              .join('')}
-          </div>`
-        : ''}
-
-      ${rpFinished
-        ? `
-          <div class="dark-panel row-between fade-in">
-            <div class="stack-xs">
-              <span class="eyebrow" style="color:var(--on-dark-muted);">Dialogue terminé</span>
-              <div class="serif" style="font-size:24px;">${Math.round((rpScore / maxScore) * 100)}% de naturel <span class="mono text-sm muted">(${rpScore}/${maxScore})</span></div>
-              <p style="margin:0;" class="text-xs muted">Rejoue en « Oral rapide » avec la traduction masquée pour te rapprocher de la vraie rue.</p>
-            </div>
-            <button type="button" id="rp-replay-btn" class="btn btn-primary btn-sm">Rejouer</button>
+      ${result ? `
+        <section class="dark-panel stack-md" tabindex="-1" id="rp-result">
+          <span class="eyebrow">${review ? 'Entraînement terminé · Score initial conservé' : 'Dialogue terminé'}</span>
+          <h2 class="section-title">${result.score} sur ${result.total} points</h2>
+          <div class="row">
+            ${result.missed.length ? `<button type="button" id="rp-retry" class="btn btn-primary">Revoir les réponses à améliorer (${result.missed.length})</button>` : ''}
+            <button type="button" id="rp-replay-btn" class="btn btn-secondary">Rejouer le dialogue</button>
           </div>
-        `
-        : rpPendingBeat
-          ? `
-            <section class="notice-bar rp-beat-panel ${rpPendingBeat.score === 2 ? 'ok' : rpPendingBeat.score === 1 ? 'warn' : 'err'} stack-sm fade-in">
-              <div class="row-between">
-                <span class="text-xs font-semibold">
-                  ${rpPendingBeat.score === 2 ? 'Naturel en France (+2)' : rpPendingBeat.score === 1 ? 'Correct A2 (+1)' : 'À améliorer (0)'}
-                </span>
-                ${audioBtnHtml(rpPendingBeat.bestFr || rpPendingBeat.userFr, 'Réécouter', false)}
-              </div>
-              <div class="french-prose" style="font-size:18px;">« ${renderInteractiveFr(rpPendingBeat.userFr)} »</div>
-              <div class="text-xs body-text">${renderInteractiveFr(rpPendingBeat.feedback)}</div>
-              ${rpPendingBeat.score < 2 && rpPendingBeat.bestFr
-                ? `<div class="text-xs body-text"><strong>Formulation la plus naturelle :</strong> <span class="serif" style="font-size:15.5px;">${renderInteractiveFr(rpPendingBeat.bestFr)}</span></div>`
-                : ''}
-              <div class="row" style="padding-top:4px;">
-                <button type="button" id="rp-continue-btn" class="btn btn-primary btn-sm">
-                  ${rpPendingBeat.isLastTurn ? 'Voir le résultat final' : 'Tour suivant'} ${ICONS.arrowRight}
+        </section>
+        <div class="row">${nextStepButton()}</div>`
+        : `<section class="stack-md" aria-label="Échange en cours">
+          <div class="cream-panel rp-question">
+            <div class="stack-sm">
+              <span class="eyebrow">${esc(scenario.npcName)} · ${review ? 'Révision' : 'Tour'} ${index + 1}/${turns.length}</span>
+              <div class="french-prose" id="rp-line" tabindex="-1">« ${renderInteractiveFr(line)} »</div>
+              ${translation(turn.npcEs)}
+            </div>
+            <div class="row">
+              ${audioIconBtnHtml(line, 'Écouter la réplique', false)}
+              ${audioBtnHtml(line, 'Au ralenti', true)}
+            </div>
+          </div>
+          ${pending ? `
+            <section id="rp-feedback" tabindex="-1" class="notice-bar rp-beat-panel ${['err','warn','ok'][pending.choice.score]} stack-sm">
+              ${draftNote(pending.draft)}
+              <div class="text-sm font-semibold">${grade(pending.choice.score)} · ${pending.choice.score}/2</div>
+              <div class="french-prose">« ${renderInteractiveFr(pending.choice.fr)} »</div>
+              ${pending.choice.score < 2 ? translation(pending.choice.es) : ''}
+              <div class="text-sm">${renderInteractiveFr(pending.choice.feedback)}</div>
+              ${pending.choice.score < 2 ? `<div class="stack-xs"><span class="eyebrow">Proposition</span>
+                <div class="french-prose">${renderInteractiveFr(pending.model.fr)}</div></div>` : ''}
+              ${translation(pending.model.es)}
+              <div class="row">
+                ${audioBtnHtml(pending.model.fr, 'Écouter le modèle', false)}
+                <button type="button" id="rp-continue-btn" class="btn btn-ink">
+                  ${index + 1 === turns.length ? 'Voir le résultat' : 'Tour suivant'} ${ICONS.arrowRight}
                 </button>
               </div>
-            </section>
-          `
-          : `
-            <section class="stack-md fade-in">
-              <div class="cream-panel row-between" style="align-items:flex-start;">
-                <div class="stack-xs" style="flex:1;min-width:0;">
-                  <span class="eyebrow">${esc(scenario.npcName)} · Tour ${rpTurn + 1}/${scenario.turns.length}</span>
-                  <div class="french-prose" style="font-size:21px;">« ${renderInteractiveFr(rpShowOral ? currentTurnObj.npcOral : currentTurnObj.npcFr)} »</div>
-                  ${rpShowTranslation ? `<div lang="es" class="text-xs muted">${esc(currentTurnObj.npcEs)}</div>` : `<div class="text-xs muted">Clique sur n’importe quel mot en français pour voir son sens en espagnol.</div>`}
-                </div>
-                <div class="row">
-                  ${audioIconBtnHtml(rpShowOral ? currentTurnObj.npcOral : currentTurnObj.npcFr, 'Écouter', false)}
-                  ${audioBtnHtml(currentTurnObj.npcFr, 'Lent', true)}
-                </div>
+            </section>` : !dialogue.revealed ? `
+            <section class="stack-sm rp-prep">
+              <h2 class="section-title">À toi de répondre</h2>
+              <label class="text-sm" for="rp-draft">Réponds à voix haute. Si tu veux, note ta réponse avant de comparer.</label>
+              <textarea id="rp-draft" class="text-input" rows="2" maxlength="400" placeholder="Ton brouillon en français…" spellcheck="false"></textarea>
+              <div class="row-between">
+                <button type="button" class="btn btn-ink" id="rp-reveal">Voir les réponses ${ICONS.arrowRight}</button>
+                <span class="text-xs muted">Seul ton choix compte pour le score.</span>
               </div>
+            </section>` : `
+            <div class="stack-sm" id="rp-choices">
+              ${draftNote(dialogue.draft.trim())}
+              <span class="eyebrow">Choisis ta réponse et lis-la à voix haute</span>
+              ${choices[index].map((opt, idx) => `
+                <div class="rp-option-card" data-choice="${idx}">
+                  <div class="rp-option-text french-prose" id="rp-option-${idx}">${renderInteractiveFr(opt.fr)}</div>
+                  <button type="button" class="rp-pick-btn btn btn-secondary btn-sm" aria-describedby="rp-option-${idx}" aria-label="Choisir la réponse ${idx + 1}">Choisir</button>
+                </div>`).join('')}
+            </div>`}
+        </section>`}
 
-              <div class="stack-xs">
-                <span class="eyebrow">Choisis ta réponse (lis-la à voix haute)</span>
-                ${shuffledOpts
-                  .map(
-                    (opt, idx) => `
-                    <div class="rp-option-card" data-shuffled-idx="${idx}">
-                      <div class="rp-option-text french-prose" style="font-size:16.5px;">${renderInteractiveFr(opt.fr)}</div>
-                      <button type="button" class="rp-pick-btn btn btn-secondary btn-sm" data-shuffled-idx="${idx}" aria-label="Choisir la réponse ${idx + 1}">Choisir</button>
-                    </div>
-                  `
-                  )
-                  .join('')}
-              </div>
-            </section>
-          `}
+      ${history.length ? `<details class="rp-transcript" ${result ? 'open' : ''}>
+        <summary>Relire les échanges (${history.length})</summary>
+        ${history.map(({turn, choice, model, draft}) => `
+          <div class="stack-sm">
+            <span class="eyebrow">${esc(scenario.npcName)}</span>
+            <div class="french-prose">${renderInteractiveFr(oral ? turn.npcOral : turn.npcFr)}</div>
+            ${translation(turn.npcEs)}
+            ${draftNote(draft)}
+            <span class="eyebrow">Toi · ${grade(choice.score)}</span>
+            <div class="french-prose">${renderInteractiveFr(choice.fr)}</div>
+            ${choice.score < 2 ? translation(choice.es) : ''}
+            <div class="text-sm">${renderInteractiveFr(choice.feedback)}</div>
+            ${choice.score < 2 ? `<div class="french-prose">${renderInteractiveFr(model.fr)}</div>` : ''}
+            ${translation(model.es)}
+            <div>${audioBtnHtml(model.fr, 'Écouter le modèle', false)}</div>
+          </div>`).join('')}
+      </details>` : ''}
     </div>
   `;
 }
@@ -2785,6 +2761,9 @@ function bindViewEvents(session) {
         currentBankExId = null;
         exFeedback = null;
         exClozeValue = '';
+      }
+      if (btn.dataset.dialogue && (dialogue.scenario.id !== btn.dataset.dialogue || dialogue.review || dialogueResult(dialogue))) {
+        dialogue = startDialogue(SCENARIOS.find(sc => sc.id === btn.dataset.dialogue), shuffle);
       }
       if (btn.dataset.story) {
         activeStoryId = btn.dataset.story;
@@ -3259,93 +3238,67 @@ function bindViewEvents(session) {
   }
 
   if (state.tab === 'roleplay') {
-    const scenario = SCENARIOS.find((s) => s.id === activeScenarioId) || SCENARIOS[0];
-    root.querySelectorAll('.rp-select-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        startScenario(btn.dataset.id);
-        render();
-      });
-    });
-
-    document.getElementById('rp-toggle-oral')?.addEventListener('click', () => {
-      rpShowOral = !rpShowOral;
+    const { scenario } = dialogue;
+    const update = id => {
       render();
-    });
-    document.getElementById('rp-toggle-es')?.addEventListener('click', () => {
-      rpShowTranslation = !rpShowTranslation;
-      render();
-    });
-    document.getElementById('rp-restart-btn')?.addEventListener('click', () => {
-      startScenario(scenario.id);
-      render();
-    });
-    document.getElementById('rp-replay-btn')?.addEventListener('click', () => {
-      startScenario(scenario.id);
-      render();
-    });
-
-    const handleRoleplayPick = (shuffledIdx) => {
-      const turn = scenario.turns[rpTurn];
-      const opts = getShuffledRoleplayOptions(scenario, rpTurn);
-      const opt = opts[shuffledIdx];
-      if (!turn || !opt) return;
-
-      const bestOpt = turn.options.find((o) => o.score === 2) || turn.options[0];
-      rpScore += opt.score;
-      rpHistory.push({
-        npcFr: turn.npcFr,
-        npcOral: turn.npcOral,
-        userFr: opt.fr,
-        score: opt.score,
-        feedback: opt.feedback
-      });
-
-      const isLastTurn = rpTurn + 1 >= scenario.turns.length;
-      rpPendingBeat = {
-        userFr: opt.fr,
-        bestFr: bestOpt ? bestOpt.fr : opt.fr,
-        score: opt.score,
-        feedback: opt.feedback,
-        isLastTurn
-      };
-
-      // Post-choice audio beat: speak the ideal/chosen natural French phrase before advancing
-      speakFr(opt.score === 2 ? opt.fr : bestOpt ? bestOpt.fr : opt.fr);
-      render();
-      document.getElementById('rp-continue-btn')?.focus();
+      document.getElementById(id)?.focus();
     };
-
-    root.querySelectorAll('.rp-option-card').forEach((card) => {
-      card.addEventListener('click', (e) => {
-        if (e.target.closest('.lex-item') || e.target.closest('.rp-pick-btn')) return;
-        handleRoleplayPick(parseInt(card.dataset.shuffledIdx, 10));
-      });
+    const start = (target, turns = null) => {
+      stopAllAudio();
+      dialogue = startDialogue(target, shuffle, turns);
+      update('rp-title');
+    };
+    root.querySelectorAll('.rp-select-btn').forEach(btn => {
+      btn.onclick = () => {
+        if (btn.dataset.id !== scenario.id) return start(SCENARIOS.find(sc => sc.id === btn.dataset.id));
+        root.querySelector('.rp-picker').open = false;
+        root.querySelector('#rp-title').focus();
+      };
     });
-
-    root.querySelectorAll('.rp-pick-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleRoleplayPick(parseInt(btn.dataset.shuffledIdx, 10));
-      });
+    for (const [id, key] of [['rp-toggle-oral', 'oral'], ['rp-toggle-es', 'translated']]) {
+      document.getElementById(id).onclick = () => {
+        if (key === 'oral') stopAllAudio();
+        dialogue[key] = !dialogue[key];
+        update(id);
+      };
+    }
+    root.querySelectorAll('#rp-restart-btn, #rp-replay-btn').forEach(btn => {
+      btn.onclick = () => start(scenario);
     });
-
+    document.getElementById('rp-retry')?.addEventListener('click', () => {
+      start(scenario, dialogueResult(dialogue).missed);
+    });
+    const draft = root.querySelector('#rp-draft');
+    if (draft) {
+      draft.value = dialogue.draft;
+      draft.oninput = () => { dialogue.draft = draft.value; };
+      root.querySelector('#rp-reveal').onclick = () => {
+        dialogue.revealed = true;
+        render();
+        root.querySelector('.rp-pick-btn').focus();
+      };
+    }
+    root.querySelectorAll('.rp-option-card').forEach(card => {
+      card.onclick = e => {
+        if (e.target.closest('.lex-item') || !pickResponse(dialogue, Number(card.dataset.choice))) return;
+        speakFr(dialogue.pending.model.fr);
+        update('rp-feedback');
+      };
+    });
     document.getElementById('rp-continue-btn')?.addEventListener('click', () => {
-      rpPendingBeat = null;
-      rpTurn += 1;
-      if (rpTurn >= scenario.turns.length) {
-        rpFinished = true;
-        const pct = Math.round((rpScore / (scenario.turns.length * 2)) * 100);
-        const best = Math.max(state.completedScenarios[scenario.id] || 0, pct);
+      if (!advanceDialogue(dialogue)) return;
+      const result = dialogueResult(dialogue);
+      if (result?.credit) {
+        const best = Math.max(state.completedScenarios[scenario.id] || 0, result.percent);
         state.completedScenarios[scenario.id] = best;
         markDayTask('builder', true);
         if (auth.currentUser && !isResetting) {
           saveActivityLogDoc(auth.currentUser.uid, 'scenario', scenario.id, best, true).catch(() => {});
         }
-      } else {
-        const nextTurn = scenario.turns[rpTurn];
-        if (nextTurn) speakFr(rpShowOral ? nextTurn.npcOral : nextTurn.npcFr);
       }
-      render();
+      if (result) stopAllAudio();
+      else speakFr(currentLine(dialogue));
+      update(result ? 'rp-result' : 'rp-line');
     });
   }
 
@@ -3598,7 +3551,7 @@ function initApp() {
     } catch {}
 
     initSrsQueue();
-    startScenario(SCENARIOS[0].id);
+    dialogue = startDialogue(SCENARIOS[0], shuffle);
     rlAnswers = {};
     rlQuizChecked = {};
     dictDraft = { value: '' };

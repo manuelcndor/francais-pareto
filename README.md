@@ -12,6 +12,12 @@ Application web interactive d'immersion en français conçue pour les hispanopho
 - **Double moteur audio (`src/audio.js`)** : voix françaises du navigateur (gratuites, instantanées) + support optionnel de **Gemini 3.8 Flash TTS** (clé API Google AI Studio conservée uniquement dans le navigateur).
 - **Synchronisation cloud optionnelle (`src/firebase.js`)** : local-first dans le navigateur + connexion Google (Firebase Auth + Firestore Enterprise) avec fusion automatique du progrès invité.
 
+## Dialogues en situation
+
+La séance du jour propose un dialogue adapté au mois en cours. Après les nouvelles situations, le programme revient tous les trois jours sur les dialogues précédents à retravailler. Les huit situations couvrent 21 échanges, de la boulangerie à la négociation d’un créneau d’intervention.
+
+Écoute la réplique, réponds à voix haute et note ta formulation si tu le souhaites. Compare ensuite les trois réponses et écoute le modèle. Seul ton choix est évalué. Le brouillon reste en mémoire pour cette tentative, sans enregistrement du micro ni envoi au serveur. Tu peux reprendre uniquement les réponses à améliorer sans modifier ton meilleur score.
+
 ## Carnet et étude hors connexion
 
 Dans le dictionnaire, choisis « Ajouter au carnet ». Dans **Cartes SRS → Mon carnet**, complète la phrase de mémoire. Si tu affiches la réponse, le mot revient deux minutes plus tard. Les phrases alternent au fil des révisions. Le carnet et les dictées restent dans ce navigateur, même avec un compte Google.

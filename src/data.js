@@ -1153,13 +1153,13 @@ export const CATEGORIES = {
     ];
 
     // =========================================================================
-    // 3. INTERACTIVE FRANCE ROLEPLAY DIALOGUES (5 REAL SCENARIOS — IMMERSION FR)
+    // 3. INTERACTIVE FRANCE ROLEPLAY DIALOGUES (8 REAL SCENARIOS — IMMERSION FR)
     // =========================================================================
     export const SCENARIOS = [
       {
         id: 'boulangerie',
-        title: 'À la boulangerie & au café',
-        level: 'Essentiel · Mois 1',
+        title: 'À la boulangerie',
+        month: 1, level: 'A2',
         context: 'Tu entres dans une boulangerie animée en France pour commander un petit-déjeuner rapide et un café.',
         npcName: 'La boulangère',
         turns: [
@@ -1169,17 +1169,20 @@ export const CATEGORIES = {
             npcEs: '¡Buenos días! ¿Qué le pongo / qué desea?',
             options: [
               {
-                fr: 'Je veux un pain et un café.',
-                score: 0,
-                feedback: 'En France, oublier « Bonjour » et dire « je veux » paraît assez brusque. Dis plutôt : « Bonjour, je voudrais... ».'
-              },
-              {
                 fr: 'Bonjour ! Je voudrais une tradition et un café allongé, s\'il vous plaît.',
+                es: "¡Buenos días! Quisiera una baguette tradicional y un café largo, por favor.",
                 score: 2,
                 feedback: 'Impeccable ! « Bonjour » d\'abord, conditionnel poli (« je voudrais ») et « une tradition » (la meilleure baguette artisanale).'
               },
               {
+                fr: 'Je veux un pain et un café.',
+                es: "Quiero un pan y un café.",
+                score: 0,
+                feedback: 'En France, oublier « Bonjour » et dire « je veux » paraît assez brusque. Dis plutôt : « Bonjour, je voudrais... ».'
+              },
+              {
                 fr: 'Bonjour, est-ce que je peux avoir un croissant ? Merci.',
+                es: "Buenos días, ¿me puede dar un cruasán? Gracias.",
                 score: 1,
                 feedback: 'Très poli et correct. Pour sonner encore plus naturel, utilise « je voudrais... » ou « je vais prendre... ».'
               }
@@ -1192,16 +1195,19 @@ export const CATEGORIES = {
             options: [
               {
                 fr: 'Pour porter. Non, fini.',
+                es: "Para llevar. No, ya está.",
                 score: 0,
                 feedback: 'Calque de l\'espagnol : on dit « à emporter » (jamais « pour porter »). Pour terminer, dis « Ce sera tout, merci ».'
               },
               {
                 fr: 'Je mange ici, et rien de plus, merci.',
+                es: "Como aquí y nada más, gracias.",
                 score: 1,
                 feedback: 'On comprend très bien, mais « Sur place, et ce sera tout, merci » est la formule 80/20 standard.'
               },
               {
                 fr: 'À emporter, s\'il vous plaît. Ce sera tout, merci !',
+                es: "Para llevar, por favor. ¡Eso es todo, gracias!",
                 score: 2,
                 feedback: 'Niveau local ! « Ce sera tout » est exactement ce que disent les Français pour clore une commande.'
               }
@@ -1214,16 +1220,19 @@ export const CATEGORIES = {
             options: [
               {
                 fr: 'Sans contact, s\'il vous plaît. Merci, bonne journée !',
+                es: "Sin contacto, por favor. ¡Gracias, que tenga un buen día!",
                 score: 2,
                 feedback: '10/10 ! « Sans contact » + formule de départ indispensable « bonne journée » — parfait.'
               },
               {
                 fr: 'Avec ma carte de crédit, au revoir.',
+                es: "Con mi tarjeta de crédito, adiós.",
                 score: 1,
                 feedback: 'Correct, mais en France on dit simplement « Par carte » ou « Sans contact », suivi presque toujours de « Bonne journée ».'
               },
               {
                 fr: 'Oui, je paye avec argent.',
+                es: "Sí, pago con dinero.",
                 score: 0,
                 feedback: 'Pour payer en liquide, on dit « en espèces » (pas « avec argent ») ; pour la carte, « par carte » ou « sans contact ».'
               }
@@ -1234,49 +1243,55 @@ export const CATEGORIES = {
       {
         id: 'amis',
         title: 'Prendre un verre avec des Français',
-        level: 'Fluidité sociale',
+        month: 2, level: 'A2+',
         context: 'Un ami français t\'invite à prendre un verre en fin de journée. Pratique le français oral réel et les connecteurs.',
         npcName: 'Lucas (ami français)',
         turns: [
           {
-            npcFr: 'Salut ! Ça te dit d\'aller prendre un verre après ? Chais pas encore où, t\'as une idée ?',
+            npcFr: 'Salut ! Ça te dit d\'aller prendre un verre après ? Je ne sais pas encore où, tu as une idée ?',
             npcOral: 'Salut ! Ça te dit un verre après ? Chais pas où, t\'as une idée ?',
             npcEs: '¡Hola! ¿Te apetece ir a tomar algo luego? Aún no sé dónde, ¿tienes alguna idea?',
             options: [
               {
-                fr: 'Oui, d\'accord ! On peut aller au bar près du métro.',
-                score: 1,
-                feedback: 'Très bien, tu as utilisé « On peut ». Ajouter « Ça marche » ou « Plutôt » rendrait la phrase encore plus fluide.'
+                fr: 'Carrément ! En fait, je connais un petit bar sympa pas loin, par contre il y a souvent du monde.',
+                es: "¡Claro! De hecho, conozco un bar muy agradable cerca, aunque suele haber mucha gente.",
+                score: 2,
+                feedback: 'Excellent ! Tu combines « Carrément », « En fait » et « par contre » dans une phrase très naturelle.'
               },
               {
                 fr: 'Oui, je veux boire un verre. Je sais un bar.',
+                es: "Sí, quiero tomar algo. Conozco un bar.",
                 score: 0,
                 feedback: 'Attention : pour un lieu ou une personne, utilise « connaître » (je connais un bar), jamais « savoir ».'
               },
               {
-                fr: 'Carrément ! En fait, je connais un petit bar sympa pas loin, par contre il y a souvent du monde.',
-                score: 2,
-                feedback: 'Excellent ! Tu combines « Carrément », « En fait » et « par contre » dans une phrase très naturelle.'
+                fr: 'Oui, d\'accord ! On peut aller au bar près du métro.',
+                es: "Sí, ¡de acuerdo! Podemos ir al bar que está cerca del metro.",
+                score: 1,
+                feedback: 'Très bien, tu as utilisé « On peut ». Ajouter « Ça marche » ou « Plutôt » rendrait la phrase encore plus fluide.'
               }
             ]
           },
           {
             npcFr: 'T\'inquiète, on trouvera de la place ! Au fait, tu continues le français encore longtemps ?',
-            npcOral: 'T\'inquiète ! Au fait, tu restes encore combien de temps ?',
+            npcOral: 'T\'inquiète ! Au fait, tu continues le français combien de temps ?',
             npcEs: '¡Tranqui, encontraremos sitio! Por cierto, ¿cuánto tiempo sigues con el francés?',
             options: [
               {
                 fr: 'Je retourne en quelques mois, pour ça j\'étudie beaucoup.',
+                es: "Vuelvo en unos meses, por eso estudio mucho.",
                 score: 0,
                 feedback: 'Deux pièges classiques : pour le futur, utilise « dans » (pas « en »), et pour la conséquence dis « du coup / c\'est pour ça ».'
               },
               {
                 fr: 'Franchement, ça passe trop vite : je vise un super niveau dans six mois, du coup j\'essaie de pratiquer un max !',
+                es: "La verdad es que el tiempo vuela. Quiero alcanzar un nivel muy bueno en seis meses, así que intento practicar todo lo que puedo.",
                 score: 2,
                 feedback: 'Parfait ! « dans six mois » (futur correct) + « du coup » + « un max » (français oral authentique).'
               },
               {
                 fr: 'Je me donne six mois, donc je veux parler français tous les jours.',
+                es: "Me doy seis meses, así que quiero hablar francés todos los días.",
                 score: 1,
                 feedback: 'Tout à fait correct et clair. Remplacer « donc » par « du coup » sonne encore plus quotidien.'
               }
@@ -1289,16 +1304,19 @@ export const CATEGORIES = {
             options: [
               {
                 fr: 'Oui, à bientôt !',
+                es: "Sí, ¡hasta pronto!",
                 score: 1,
                 feedback: 'Correct, mais si vous vous voyez plus tard le même jour, « À tout à l\'heure » (ou « À toute ! ») est plus naturel.'
               },
               {
                 fr: 'Oui, jusqu\'à après.',
+                es: "Sí, hasta luego.",
                 score: 0,
                 feedback: 'Pour prendre congé, dis « À tout à l\'heure » (aujourd\'hui) ou « À plus tard ».'
               },
               {
                 fr: 'Ça marche, c\'est nickel ! À tout à l\'heure !',
+                es: "¡De acuerdo, perfecto! ¡Hasta luego!",
                 score: 2,
                 feedback: 'Parfait ! « À tout à l\'heure » (le même jour) + « Ça marche » = 100 % français réel.'
               }
@@ -1308,8 +1326,8 @@ export const CATEGORIES = {
       },
       {
         id: 'gare',
-        title: 'À la gare SNCF / Métro',
-        level: 'Transports',
+        title: 'Une correspondance à la gare',
+        month: 1, level: 'A2',
         context: 'Ton train a du retard à la gare et tu dois vérifier le quai ainsi que ta correspondance.',
         npcName: 'Agent SNCF',
         turns: [
@@ -1320,16 +1338,19 @@ export const CATEGORIES = {
             options: [
               {
                 fr: 'Où est le train 14h20 ? J\'ai une connexion.',
+                es: "¿Dónde está el tren de las 14:20? Tengo un enlace.",
                 score: 0,
                 feedback: 'Il manque « Bonjour » au début, et pour un train ou le métro on dit « une correspondance » (pas « une connexion »).'
               },
               {
                 fr: 'Bonjour ! Excusez-moi, c\'est bien le quai pour le train de 14h20 ? J\'ai un petit souci, j\'ai une correspondance.',
+                es: "¡Buenos días! Disculpe, ¿es este el andén del tren de las 14:20? Tengo un pequeño problema, tengo que hacer transbordo.",
                 score: 2,
                 feedback: 'Parfait ! « C\'est bien le quai pour... » + « correspondance » est du vocabulaire en or en France.'
               },
               {
                 fr: 'Bonjour, est-ce que le train de 14h20 part d\'ici ?',
+                es: "Buenos días, ¿el tren de las 14:20 sale de aquí?",
                 score: 1,
                 feedback: 'Très bien et clair. Pense aussi à mentionner ta « correspondance » pour éviter toute surprise.'
               }
@@ -1342,16 +1363,19 @@ export const CATEGORIES = {
             options: [
               {
                 fr: 'Oui oui, merci.',
+                es: "Sí, sí, gracias.",
                 score: 1,
                 feedback: 'Au niveau A2, on dit parfois « oui » sans être sûr à 100 %. Reformuler le point clé évite de rater son train !'
               },
               {
                 fr: 'Quoi ? Je comprends pas.',
+                es: "¿Qué? No entiendo.",
                 score: 0,
                 feedback: '« Quoi ? » avec un inconnu paraît très familier. Utilise toujours « Pardon ? » ou « Excusez-moi, vous pouvez répéter ? ».'
               },
               {
                 fr: 'Pardon, si j\'ai bien compris, je ne dois pas changer de billet, juste aller voie G ?',
+                es: "Perdone, si lo he entendido bien, ¿no tengo que cambiar el billete, solo ir a la vía G?",
                 score: 2,
                 feedback: 'Réflexe parfait ! « Si j\'ai bien compris... » confirme l\'information essentielle en toute sérénité.'
               }
@@ -1362,7 +1386,7 @@ export const CATEGORIES = {
       {
         id: 'pharmacie',
         title: 'À la pharmacie',
-        level: 'Santé',
+        month: 2, level: 'A2+',
         context: 'Tu as mal à la gorge et un rhume depuis deux jours. Tu vas à la pharmacie demander un remède sans ordonnance.',
         npcName: 'Le pharmacien',
         turns: [
@@ -1373,16 +1397,19 @@ export const CATEGORIES = {
             options: [
               {
                 fr: 'Bonjour, j\'ai mal à la gorge depuis deux jours. Vous auriez quelque chose sans ordonnance ?',
+                es: "Buenos días, me duele la garganta desde hace dos días. ¿Tendría algo sin receta?",
                 score: 2,
                 feedback: 'Excellent ! « Avoir mal à... » + « depuis deux jours » + conditionnel « vous auriez » + « sans ordonnance ».'
               },
               {
                 fr: 'Bonjour, ma gorge me fait douleur deux jours. Je veux un médicament.',
+                es: "Buenos días, me duele la garganta desde hace dos días. Quiero un medicamento.",
                 score: 0,
                 feedback: 'Dis « j\'ai mal à la gorge depuis deux jours » (pas « fait douleur ») et « vous auriez... » au lieu de « je veux ».'
               },
               {
                 fr: 'Bonjour, j\'ai un rhume et mal à la gorge, vous pouvez m\'aider ?',
+                es: "Buenos días, estoy resfriado y me duele la garganta, ¿puede ayudarme?",
                 score: 1,
                 feedback: 'Bien expliqué et poli. Préciser « depuis... » aide le pharmacien à mieux te conseiller.'
               }
@@ -1395,16 +1422,19 @@ export const CATEGORIES = {
             options: [
               {
                 fr: 'Ok, merci, je prends trois chaque jour.',
+                es: "Vale, gracias, tomo tres al día.",
                 score: 1,
                 feedback: 'Bien compris. N\'oublie pas le pronom « en » devant une quantité : « J\'en prends trois par jour ».'
               },
               {
                 fr: 'C\'est noté ! Et je dois éviter quelque chose ou ça suffit pour quelques jours ?',
+                es: "¡Entendido! ¿Y tengo que evitar algo o con esto me basta para unos días?",
                 score: 2,
                 feedback: 'Très naturel ! « C\'est noté » + question pratique te donne la maîtrise complète de l\'échange.'
               },
               {
                 fr: 'Trois pour jour ? C\'est beaucoup.',
+                es: "¿Tres al día? Es mucho.",
                 score: 0,
                 feedback: 'Pour une fréquence quotidienne, on dit « par jour » (jamais « pour jour »).'
               }
@@ -1414,8 +1444,8 @@ export const CATEGORIES = {
       },
       {
         id: 'souci',
-        title: 'Résoudre un souci (Magasin / Logement)',
-        level: 'Aisance',
+        title: 'Demander un échange au magasin',
+        month: 3, level: 'B1',
         context: 'Tu as acheté un article hier, il ne fonctionne pas bien, et tu retournes au magasin avec ton ticket de caisse.',
         npcName: 'La vendeuse',
         turns: [
@@ -1426,16 +1456,19 @@ export const CATEGORIES = {
             options: [
               {
                 fr: 'Ce produit est cassé, je veux mon argent maintenant.',
+                es: "Este producto está roto, quiero mi dinero ahora.",
                 score: 0,
                 feedback: 'Trop direct pour les codes culturels en France. Commencer calmement par « Bonjour, j\'ai un petit souci » est bien plus efficace.'
               },
               {
                 fr: 'Bonjour, j\'ai acheté ça hier mais il y a un problème.',
+                es: "Buenos días, compré esto ayer, pero hay un problema.",
                 score: 1,
                 feedback: 'Clair et correct. Préciser « il ne marche pas » et « j\'ai le ticket de caisse » accélère la solution.'
               },
               {
                 fr: 'Bonjour, j\'ai un petit souci : j\'ai acheté cet article hier mais il ne marche pas. J\'ai le ticket de caisse.',
+                es: "Buenos días, tengo un pequeño problema. Compré este artículo ayer, pero no funciona. Tengo el recibo.",
                 score: 2,
                 feedback: 'Impeccable ! « Un petit souci » adoucit le ton, « il ne marche pas » est exact et « ticket de caisse » est le mot juste.'
               }
@@ -1448,19 +1481,136 @@ export const CATEGORIES = {
             options: [
               {
                 fr: 'Je préfère changer, merci.',
+                es: "Prefiero cambiarlo, gracias.",
                 score: 1,
                 feedback: 'Très compréhensible. « Plutôt un échange » sonne encore plus idiomatique.'
               },
               {
                 fr: 'Plutôt un échange, si vous en avez encore en stock. Merci beaucoup !',
+                es: "Prefiero un cambio, si les quedan unidades. ¡Muchas gracias!",
                 score: 2,
                 feedback: 'Maîtrise totale ! « Plutôt... » + « si vous en avez encore » (pronom EN parfait).'
               },
               {
                 fr: 'Donnez-moi un autre.',
+                es: "Deme otro.",
                 score: 0,
                 feedback: 'Évite l\'impératif sec avec un inconnu ; dis « Je voudrais un échange » ou « Je pourrais en avoir un autre ? ».'
               }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'budget', month: 4, level: 'B1+',
+        title: 'Un dîner pour tous les budgets',
+        context: 'Pour le dîner de samedi, tu veux éviter de dépasser vingt euros par personne. Propose une solution sans imposer ton choix.',
+        npcName: 'Camille',
+        turns: [
+          {
+            npcFr: 'Le nouveau restaurant me tente bien, mais le menu est à trente euros. Tu en penses quoi ?',
+            npcOral: 'Le nouveau resto me tente bien, mais trente euros le menu… T’en penses quoi ?',
+            npcEs: 'Me apetece mucho ir al restaurante nuevo, pero el menú cuesta treinta euros. ¿Qué opinas?',
+            options: [
+              { score: 2, fr: 'Ça me tente aussi. Par contre, je préférerais rester autour de vingt euros.', es: 'A mí también me apetece. Eso sí, preferiría quedarme en torno a los veinte euros.', feedback: '« Par contre » permet de nuancer ton avis sans dire non au projet.' },
+              { score: 0, fr: 'Trente euros, ça me va très bien.', es: 'Treinta euros me parece muy bien.', feedback: 'Tu acceptes le prix alors que tu veux payer moins.' },
+              { score: 1, fr: 'Je trouve le menu un peu cher.', es: 'El menú me parece un poco caro.', feedback: 'Ton avis est clair. Précise aussi ton budget.' }
+            ]
+          },
+          {
+            npcFr: 'Sinon, on pourrait dîner chez moi. Le seul souci, c’est que je travaille samedi.',
+            npcOral: 'Sinon, on mange chez moi ? Le truc, c’est que je bosse samedi.',
+            npcEs: 'Si no, podríamos cenar en mi casa. El único problema es que trabajo el sábado.',
+            options: [
+              { score: 1, fr: 'Chez toi, c’est une bonne idée.', es: 'En tu casa es buena idea.', feedback: 'Tu es d’accord, mais qui va préparer le dîner ?' },
+              { score: 2, fr: 'Et si chacun apportait un plat ? Comme ça, tu n’aurais rien à préparer.', es: '¿Y si cada uno llevara un plato? Así no tendrías que preparar nada.', feedback: '« Et si » avec l’imparfait permet de faire une proposition.' },
+              { score: 0, fr: 'Tu peux tout préparer samedi après le travail.', es: 'Puedes prepararlo todo el sábado después del trabajo.', feedback: 'Tu laisses tout le travail à Camille.' }
+            ]
+          },
+          {
+            npcFr: 'D’accord pour un plat chacun. Tu veux bien en parler aux autres ?',
+            npcOral: 'Bon, chacun apporte un plat. Tu leur en parles ?',
+            npcEs: 'De acuerdo, un plato por persona. ¿Puedes comentárselo a los demás?',
+            options: [
+              { score: 0, fr: 'Oui, je vais leur dire de réserver une table.', es: 'Sí, les diré que reserven una mesa.', feedback: 'Attention, le dîner est chez Camille.' },
+              { score: 1, fr: 'Oui, je vais parler aux autres.', es: 'Sí, hablaré con los demás.', feedback: 'Correct. Utilise « leur » pour éviter de répéter « aux autres ».' },
+              { score: 2, fr: 'Oui, je leur en parle ce soir et je te dis qui apporte quoi.', es: 'Sí, se lo comento esta noche y te digo quién lleva qué.', feedback: '« Leur » pour les autres, « en » pour le projet de dîner.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'reunion', month: 5, level: 'B1+ → B2',
+        title: 'La réunion a changé d’heure',
+        context: 'Au téléphone, tu entends mal ton collègue. Tu es en formation jeudi matin. Vérifie le jour, l’heure et le lieu de la réunion.',
+        npcName: 'Hugo',
+        turns: [
+          {
+            npcFr: 'On a avancé la réunion de vendredi à jeudi. Tu pourrais venir à neuf heures ?',
+            npcOral: 'On a avancé la réunion. C’est jeudi au lieu de vendredi. Neuf heures, tu peux ?',
+            npcEs: 'Hemos adelantado la reunión del viernes al jueves. ¿Podrías venir a las nueve?',
+            options: [
+              { score: 1, fr: 'Je ne peux pas jeudi matin.', es: 'No puedo el jueves por la mañana.', feedback: 'C’est clair, mais propose une autre heure.' },
+              { score: 0, fr: 'Parfait, à vendredi matin alors.', es: 'Perfecto, hasta el viernes por la mañana entonces.', feedback: '« Avancé » veut dire que la réunion a lieu plus tôt.' },
+              { score: 2, fr: 'Jeudi matin, je suis en formation. On pourrait se voir vers quatorze heures ?', es: 'El jueves por la mañana tengo una formación. ¿Podríamos vernos sobre las dos de la tarde?', feedback: 'Tu expliques le problème et tu proposes une autre heure.' }
+            ]
+          },
+          {
+            npcFr: 'Jeudi après le déjeuner, ça marche. Disons quatorze heures et demie, dans la petite salle.',
+            npcOral: 'Jeudi après le déjeuner, ça marche. Deux heures et demie, petite salle.',
+            npcEs: 'El jueves después de comer me va bien. Digamos a las dos y media, en la sala pequeña.',
+            options: [
+              { score: 2, fr: 'Pardon, ça coupe un peu. Tu as bien dit quatorze heures et demie ?', es: 'Perdona, se corta un poco. ¿Has dicho a las dos y media?', feedback: 'Tu précises ce que tu veux vérifier sans faire répéter toute la phrase.' },
+              { score: 1, fr: 'Excuse-moi, tu peux répéter ?', es: 'Perdona, ¿puedes repetir?', feedback: 'Très poli. Précise si tu veux vérifier le lieu ou l’heure.' },
+              { score: 0, fr: 'Très bien, je note quatorze heures pile.', es: 'Muy bien, apunto las dos en punto.', feedback: '« Et demie » ajoute trente minutes.' }
+            ]
+          },
+          {
+            npcFr: 'Oui, quatorze heures trente. Par contre, la petite salle est déjà prise. On se retrouve en ligne ?',
+            npcOral: 'Oui, deux heures et demie. La petite salle est prise. On fait ça en ligne ?',
+            npcEs: 'Sí, las dos y media. Eso sí, la sala pequeña ya está ocupada. ¿Nos reunimos en línea?',
+            options: [
+              { score: 0, fr: 'C’est noté, à jeudi dans la petite salle.', es: 'Anotado, hasta el jueves en la sala pequeña.', feedback: 'La salle est prise, donc elle n’est plus disponible.' },
+              { score: 2, fr: 'D’accord pour jeudi à quatorze heures trente en ligne. Tu m’envoies le lien ?', es: 'De acuerdo, el jueves a las dos y media en línea. ¿Me envías el enlace?', feedback: 'Tu confirmes les détails et tu demandes le lien.' },
+              { score: 1, fr: 'D’accord, en ligne ça me va.', es: 'De acuerdo, en línea me va bien.', feedback: 'Oui, mais pense aussi à demander le lien.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'fuite', month: 6, level: 'B2',
+        title: 'Une fuite dans la cuisine',
+        context: 'Tu appelles l’agence pour une fuite qui vient de reprendre. Tu dois partir à midi. Trouve une solution et demande une confirmation par écrit.',
+        npcName: 'L’agence',
+        turns: [
+          {
+            npcFr: 'Le plombier est déjà passé lundi. Le problème est toujours le même ?',
+            npcOral: 'Le plombier est passé lundi, non ? C’est toujours pareil ?',
+            npcEs: 'El fontanero ya pasó el lunes. ¿Sigue siendo el mismo problema?',
+            options: [
+              { score: 1, fr: 'Oui, il y a encore une fuite dans la cuisine.', es: 'Sí, sigue habiendo una fuga en la cocina.', feedback: 'Le lieu est clair. Précise quand la fuite a repris.' },
+              { score: 2, fr: 'Après son passage, tout allait bien. Or, depuis ce matin, l’eau coule de nouveau sous l’évier.', es: 'Después de su visita, todo iba bien. Sin embargo, desde esta mañana vuelve a salir agua debajo del fregadero.', feedback: '« Or » introduit un fait qui change la situation. « Depuis » précise le début du problème.' },
+              { score: 0, fr: 'Non, personne n’est venu lundi.', es: 'No, nadie vino el lunes.', feedback: 'Le plombier est passé lundi. Explique ce qui a changé depuis.' }
+            ]
+          },
+          {
+            npcFr: 'Je peux vous proposer un passage entre onze heures et treize heures, sans garantie pour l’heure exacte.',
+            npcOral: 'Entre onze heures et une heure, c’est possible. Pour l’heure exacte, je peux rien garantir.',
+            npcEs: 'Puedo ofrecerle una visita entre las once y la una, sin garantizar la hora exacta.',
+            options: [
+              { score: 0, fr: 'Très bien, je vous attends à onze heures précises.', es: 'Muy bien, les espero a las once en punto.', feedback: '« Onze heures » est une possibilité, pas une garantie.' },
+              { score: 1, fr: 'Je dois partir à midi, ça risque d’être compliqué.', es: 'Tengo que irme a mediodía, podría ser complicado.', feedback: 'Tu précises le risque, mais tu ne proposes pas de solution.' },
+              { score: 2, fr: 'Oui, à condition que le plombier passe avant midi. Sinon, auriez-vous un autre créneau ?', es: 'Sí, con la condición de que pasen antes de mediodía. Si no, ¿tendrían otra franja horaria?', feedback: '« À condition que » avec le subjonctif précise ta limite. « Sinon » permet de proposer une autre solution.' }
+            ]
+          },
+          {
+            npcFr: 'Finalement, le plombier peut passer demain entre huit heures et dix heures. Cela vous convient ?',
+            npcOral: 'J’ai une place demain entre huit et dix. Ça vous va ?',
+            npcEs: 'Al final, el fontanero puede pasar mañana entre las ocho y las diez. ¿Le viene bien?',
+            options: [
+              { score: 2, fr: 'Ça me convient. Pourriez-vous me confirmer ce créneau par écrit, s’il vous plaît ?', es: 'Me viene bien. ¿Podría confirmarme esa franja horaria por escrito, por favor?', feedback: 'Le conditionnel permet de demander une confirmation de façon polie.' },
+              { score: 0, fr: 'Merci, je vous attends cet après-midi.', es: 'Gracias, les espero esta tarde.', feedback: 'Attention au jour, le rendez-vous est pour demain matin.' },
+              { score: 1, fr: 'Oui, demain matin, c’est parfait. Merci beaucoup.', es: 'Sí, mañana por la mañana es perfecto. Muchas gracias.', feedback: 'Tu acceptes le rendez-vous, mais pense à demander une confirmation par écrit.' }
             ]
           }
         ]

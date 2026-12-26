@@ -1821,3 +1821,74 @@ html[data-theme="dark"] .journal-head img { filter: invert(1) hue-rotate(180deg)
   #notebook .cream-panel { padding: 16px; }
   #book-form .btn { min-height: 42px; padding-inline: 12px; }
 }
+
+/* Dialogues */
+#rp-line { font-size: 21px; }
+.rp-option-text, .rp-transcript .french-prose { font-size: 17px; }
+.rp-transcript summary { cursor: pointer; padding-block: 12px; }
+.rp-transcript > div { border-top: 1px solid var(--hairline); padding-block: 18px; }
+#rp-result .section-title { color: var(--on-dark); }
+#rp-result .eyebrow { color: var(--on-dark-muted); }
+#rp-line, #rp-feedback, #rp-result { scroll-margin-block: 88px; }
+.dialogue :focus-visible, .daily-dialogue:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 3px; }
+.expression-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+.daily-dialogue {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 30px;
+  min-height: 40px;
+  background: transparent;
+  padding: 0;
+  border: none;
+  color: var(--accent-hover);
+  text-align: left;
+  font: 19px/1.25 var(--font-serif);
+  cursor: pointer;
+}
+.daily-dialogue svg { flex-shrink: 0; }
+.daily-dialogue:hover span { text-decoration: underline; }
+.dialogue header p, .rp-note p { margin: 0; }
+.rp-picker summary {
+  padding-block: 10px;
+  border-block: 1px solid var(--hairline-strong);
+  font: 22px/1.3 var(--font-serif);
+}
+.rp-picker summary span { float: right; margin-top: 6px; }
+.rp-select-btn {
+  cursor: pointer;
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  text-align: left;
+  align-items: center;
+  padding: 13px 6px;
+  gap: 14px;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+}
+.rp-select-btn[aria-current="true"], .rp-select-btn:hover { background: var(--surface-card); }
+.rp-select-btn .mono { color: var(--muted); }
+.rp-question { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: start; }
+.rp-question button, .rp-pick-btn, .rp-settings button, #rp-restart-btn, #rp-reveal { min-height: 40px; }
+.rp-question .icon-btn { min-width: 40px; }
+.rp-settings [aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.rp-note { border-left: 2px solid var(--accent); padding: 4px 12px; overflow-wrap: anywhere; }
+.rp-note p { white-space: pre-wrap; }
+#rp-draft { width: 100%; font-size: 16px; height: auto; min-height: 75px; resize: vertical; }
+.rp-pick-btn, #rp-title, #rp-draft { scroll-margin-block: 92px; }
+@media (max-width: 600px) {
+  .rp-question { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .rp-settings { gap: 6px; }
+  .rp-settings button { flex: 1; white-space: normal; padding: 6px; line-height: 1.35; }
+  .rp-option-card { flex-direction: column; align-items: stretch; gap: 8px; }
+  .rp-select-btn { grid-template-columns: 1fr auto; gap: 5px; }
+  .rp-select-btn > :nth-child(2) { grid-area: 2/1/3/3; }
+  .rp-prep .row-between { gap: 6px; }
+  .dialogue { gap: 12px; }
+}
