@@ -1555,7 +1555,25 @@ export const WORD_LEXICON = {
   "qu'a": ['qué ha / qué tiene («qu\'a décidé...» = qué decidió...)', 'interrogativo + auxiliar'],
   "n'utilise": ['no usa / no utiliza (de utiliser)', 'verbo'],
   "t'aide": ['te ayuda (de aider)', 'verbo'],
-  "y'avait": ['había (oral rápido de «il y avait»)', 'contracción oral']
+  "y'avait": ['había (oral rápido de «il y avait»)', 'contracción oral'],
+  b1: ['nivel B1 (intermedio del MCER)', 'nivel lingüístico'],
+  b2: ['nivel B2 (intermedio alto / independiente)', 'nivel lingüístico'],
+  concession: ['concesión / matiz opuesto (aunque, sin embargo)', 'sustantivo (f.)'],
+  connecteur: ['conector / enlace lógico', 'sustantivo (m.)'],
+  déplacer: ['mover / cambiar de fecha o lugar', 'verbo'],
+  enchaîner: ['encadenar / seguir de inmediato', 'verbo'],
+  fixer: ['fijar / acordar (una hora, una cita)', 'verbo'],
+  habitudes: ['hábitos / costumbres', 'sustantivo (f. pl.)'],
+  horaire: ['horario / hora fijada', 'sustantivo (m.)'],
+  nuancée: ['matizada / equilibrada (femenino de nuancé)', 'adjetivo'],
+  négociation: ['negociación', 'sustantivo (f.)'],
+  opposer: ['oponer / contraponer', 'verbo'],
+  personnes: ['personas', 'sustantivo (f. pl.)'],
+  préférences: ['preferencias', 'sustantivo (f. pl.)'],
+  réagis: ['reacciona / reacciono (de réagir)', 'verbo'],
+  spontanément: ['espontáneamente / al instante', 'adverbio'],
+  subjonctifs: ['subjuntivos (modos verbales)', 'sustantivo (m. pl.)'],
+  utilisés: ['usados / utilizados (masc. pl. de utiliser)', 'participio / adjetivo']
 };
 
 // Build sorted chunk lookup map and single regex for fast interactive tokenizing
@@ -2115,7 +2133,14 @@ const EXTRA_EXAMPLES = [
   { fr: "Ils étaient en retard à cause des transports, mais grâce à leur calme, ils ont trouvé une solution en deux secondes.", es: 'Llegaban tarde por los transportes, pero gracias a su calma encontraron una solución en dos segundos.' },
   { fr: "J'organise ma journée autour d'un plan idéal : en imitant un accent typique, mon français devient fluide et mes progrès se voient vite !", es: 'Organizo mi día en torno a un plan ideal: imitando un acento típico, mi francés se vuelve fluido ¡y mis progresos se notan rápido!' },
   { fr: "Elle organise une soirée dans un café bien placé : ce geste obligatoire donne confiance et vise la survie orale sans traduire.", es: 'Ella organiza una velada en un café bien ubicado: este gesto obligatorio da confianza y apunta a la supervivencia oral sin traducir.' },
-  { fr: "Tu peux comparer et expliquer ce que signifie ce mot ? En oral, « on » remplace « nous », et les clients payent souvent par carte.", es: '¿Puedes comparar y explicar qué significa esta palabra? En el habla, «on» reemplaza a «nous», y los clientes pagan a menudo con tarjeta.' }
+  { fr: "Tu peux comparer et expliquer ce que signifie ce mot ? En oral, « on » remplace « nous », et les clients payent souvent par carte.", es: '¿Puedes comparar y explicar qué significa esta palabra? En el habla, «on» reemplaza a «nous», y los clientes pagan a menudo con tarjeta.' },
+  { fr: "Du niveau B1 au B2, un connecteur de concession donne une réponse nuancée pour opposer deux idées sans brusquer.", es: 'Del nivel B1 al B2, un conector de concesión da una respuesta matizada para oponer dos ideas sin sonar brusco.' },
+  { fr: "Pour passer du B1 au B2, choisis un connecteur précis : cette concession nuancée aide à opposer ton point de vue calmement.", es: 'Para pasar del B1 al B2, elige un conector preciso: esta concesión matizada ayuda a oponer tu punto de vista con calma.' },
+  { fr: "Lors d'une négociation, il faut fixer un horaire clair ou déplacer le rendez-vous selon les préférences et les habitudes des personnes.", es: 'Durante una negociación, hay que fijar un horario claro o mover la cita según las preferencias y los hábitos de las personas.' },
+  { fr: "La négociation avance vite quand deux personnes acceptent de déplacer l'horaire pour fixer un créneau adapté à leurs préférences et habitudes.", es: 'La negociación avanza rápido cuando dos personas aceptan mover el horario para fijar una franja adaptada a sus preferencias y hábitos.' },
+  { fr: "Réagis spontanément à l'oral : tu peux enchaîner deux subjonctifs très utilisés sans bloquer au milieu de ta phrase.", es: 'Reacciona espontáneamente al hablar: puedes encadenar dos subjuntivos muy usados sin bloquearte en mitad de la frase.' },
+  { fr: "Quand on te pose une question, réagis spontanément pour enchaîner les subjonctifs les plus utilisés dans la vraie vie.", es: 'Cuando te hacen una pregunta, reacciona espontáneamente para encadenar los subjuntivos más utilizados en la vida real.' },
+  { fr: "Merci beaucoup pour ton aide aujourd'hui : on repousse la réunion à demain matin, à demain !", es: 'Muchas gracias por tu ayuda hoy: aplazamos la reunión para mañana por la mañana, ¡hasta mañana!' }
 ];
 
 // Oral contraction & multi-word lemma aliases so every infinitive or colloquial token finds rich examples

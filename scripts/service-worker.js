@@ -3,9 +3,13 @@ const prefix = 'parlez-shell-';
 const cacheName = prefix + release;
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(
-    Object.entries(assets).map(([url, integrity]) => new Request(url, { cache: 'reload', integrity }))
-  )));
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll(
+      Object.entries(assets).map(([url, integrity]) => new Request(url, { cache: 'reload', integrity }))
+    );
+    await self.skipWaiting?.();
+  })());
 });
 
 self.addEventListener('activate', event => {

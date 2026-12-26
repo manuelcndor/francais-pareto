@@ -2813,14 +2813,87 @@ html[data-theme="dark"] .hero-art-box img {
   border-top: 1.5px solid var(--hairline);
 }
 
+.mobile-tab {
+  position: relative;
+}
+
 .mobile-tab[aria-selected="true"] {
   color: var(--accent);
   font-weight: 700;
 }
 
+.mobile-tab[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 26px;
+  height: 3px;
+  border-radius: 0 0 99px 99px;
+  background: var(--accent);
+}
+
+.mobile-tab[data-mod="sprint"][aria-selected="true"] { color: var(--mod-sprint); }
+.mobile-tab[data-mod="sprint"][aria-selected="true"]::before { background: var(--mod-sprint); }
+.mobile-tab[data-mod="listening"][aria-selected="true"] { color: var(--mod-listening); }
+.mobile-tab[data-mod="listening"][aria-selected="true"]::before { background: var(--mod-listening); }
+.mobile-tab[data-mod="srs"][aria-selected="true"] { color: var(--mod-srs); }
+.mobile-tab[data-mod="srs"][aria-selected="true"]::before { background: var(--mod-srs); }
+.mobile-tab[data-mod="builder"][aria-selected="true"] { color: var(--mod-builder); }
+.mobile-tab[data-mod="builder"][aria-selected="true"]::before { background: var(--mod-builder); }
+.mobile-tab[data-mod="roleplay"][aria-selected="true"] { color: var(--mod-roleplay); }
+.mobile-tab[data-mod="roleplay"][aria-selected="true"]::before { background: var(--mod-roleplay); }
+.mobile-tab[data-mod="guide"][aria-selected="true"] { color: var(--mod-guide); }
+.mobile-tab[data-mod="guide"][aria-selected="true"]::before { background: var(--mod-guide); }
+
 .mobile-header {
   background: var(--surface-elevated);
   border-bottom: 1.5px solid var(--hairline);
+}
+
+/* Tactile Live Goal Progress Strip (SRS, Phrases, Dialogues) */
+.goal-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--surface-elevated);
+  border: 1.5px solid var(--hairline);
+  border-bottom-width: 3px;
+}
+
+.goal-strip.is-complete {
+  background: var(--success-soft);
+  border-color: rgba(15, 157, 104, 0.35);
+  border-bottom-color: var(--success);
+}
+
+.goal-strip-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.goal-strip-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+
+.goal-strip-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.goal-strip.is-complete .goal-strip-fill {
+  background: var(--success);
 }
 
 /* Ensure crisp contrast inside dark-panel */
@@ -2832,4 +2905,5 @@ html[data-theme="dark"] .hero-art-box img {
 .guide-card-accent {
   border-top: 4px solid var(--accent);
 }
+
 

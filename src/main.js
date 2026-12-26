@@ -2396,6 +2396,10 @@ function renderSrsView(now, session) {
     `;
   }
 
+  const srsTodayCount = dayPractice(state.practice, state.currentDay).cards.length;
+  const srsGoalPct = Math.min(100, Math.round((srsTodayCount / 5) * 100));
+  const srsGoalDone = Boolean(state.completedDays[state.currentDay]?.srs) || srsTodayCount >= 5;
+
   return `<div class="stack-md">${header}
       <div class="sub-tabs">
         ${catKeys
@@ -2408,14 +2412,26 @@ function renderSrsView(now, session) {
           .join('')}
       </div>
 
-      ${state.completedDays[state.currentDay]?.srs ? `<div class="row-between text-sm"><span>Révision du jour terminée</span>${nextStepButton()}</div>` : ''}
+      <div class="goal-strip ${srsGoalDone ? 'is-complete' : ''}">
+        <div class="goal-strip-meta">
+          <span class="text-xs font-semibold">${srsGoalDone ? 'Objectif SRS du jour atteint' : 'Objectif du jour · Cartes SRS'}</span>
+          <div class="row" style="gap:10px;">
+            <span class="mono text-xs muted">${Math.min(5, srsTodayCount)}/5 cartes</span>
+            ${state.completedDays[state.currentDay]?.srs ? nextStepButton() : ''}
+          </div>
+        </div>
+        <div class="goal-strip-bar" role="progressbar" aria-valuenow="${srsGoalPct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progression SRS du jour">
+          <div class="goal-strip-fill" style="width:${srsGoalPct}%;"></div>
+        </div>
+      </div>
+
       ${cardHtml}
 
       <div class="row-between text-xs muted">
         <span class="mono">Espace retourner · 1–4 évaluer · R audio</span>
         <div class="row" style="gap:10px;">
           ${srsHiddenNewCount > 0 && currentCard ? `<button type="button" id="srs-more-new-inline-btn" class="text-link text-xs">+10 nouvelles (${srsHiddenNewCount})</button>` : ''}
-          <span>Cartes réussies ce jour · ${dayPractice(state.practice, state.currentDay).cards.length}</span>
+          <span>Cartes réussies ce jour · ${srsTodayCount}</span>
         </div>
       </div>
     </div>
@@ -2530,6 +2546,10 @@ function renderBuilderView() {
     `
     : '';
 
+  const exTodayCount = dayPractice(state.practice, state.currentDay).exercises.length;
+  const exGoalPct = Math.min(100, Math.round((exTodayCount / 4) * 100));
+  const exGoalDone = Boolean(state.completedDays[state.currentDay]?.builder) || exTodayCount >= 4;
+
   return `
     <div class="stack-md">
       <header class="row-between">
@@ -2554,9 +2574,25 @@ function renderBuilderView() {
           .join('')}
       </div>
 
+      <div class="goal-strip ${exGoalDone ? 'is-complete' : ''}">
+        <div class="goal-strip-meta">
+          <span class="text-xs font-semibold">${exGoalDone ? 'Objectif Phrases du jour atteint' : 'Objectif du jour · Atelier de phrases'}</span>
+          <div class="row" style="gap:10px;">
+            <span class="mono text-xs muted">${Math.min(4, exTodayCount)}/4 phrases</span>
+            ${state.completedDays[state.currentDay]?.builder ? nextStepButton() : ''}
+          </div>
+        </div>
+        <div class="goal-strip-bar" role="progressbar" aria-valuenow="${exGoalPct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progression phrases du jour">
+          <div class="goal-strip-fill" style="width:${exGoalPct}%;"></div>
+        </div>
+      </div>
+
       <section class="index-card stack-md">
         <div class="row-between">
-          <span class="eyebrow">${esc(CATEGORIES[ex.cat].label)}</span>
+          <div class="row" style="gap:8px;">
+            <span class="eyebrow">${esc(CATEGORIES[ex.cat].label)}</span>
+            ${ex.level ? `<span class="level-pill">${esc(ex.level)}</span>` : ''}
+          </div>
           ${isSolved ? `<span class="row text-xs font-medium" style="color:var(--success);">${ICONS.check}<span>Réussi</span></span>` : ''}
         </div>
         <div class="display-title" style="font-size:clamp(22px,3vw,28px);">${renderInteractiveFr(ex.promptEs)}</div>
@@ -2619,6 +2655,15 @@ function renderRoleplayView() {
         </section>
         <div class="row">${nextStepButton()}</div>`
         : `<section class="stack-md" aria-label="Échange en cours">
+          <div class="goal-strip">
+            <div class="goal-strip-meta">
+              <span class="text-xs font-semibold">${review ? 'Révision ciblée' : 'Progression du dialogue'}</span>
+              <span class="mono text-xs muted">${review ? 'Révision' : 'Tour'} ${Math.min(turns.length, index + 1)} / ${turns.length}</span>
+            </div>
+            <div class="goal-strip-bar" role="progressbar" aria-valuenow="${Math.round(((index + (pending ? 1 : 0)) / Math.max(1, turns.length)) * 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="Progression du dialogue">
+              <div class="goal-strip-fill" style="width:${Math.round(((index + (pending ? 1 : 0)) / Math.max(1, turns.length)) * 100)}%;"></div>
+            </div>
+          </div>
           <div class="cream-panel rp-question">
             <div class="row" style="align-items:flex-start;gap:12px;flex-wrap:nowrap;">
               <span class="npc-avatar" aria-hidden="true">${esc((scenario.npcName || 'F').trim().charAt(0).toUpperCase())}</span>
@@ -2911,9 +2956,12 @@ function bindViewEvents(session) {
   if (state.tab === 'sprint') {
     root.querySelectorAll('.day-task-cb').forEach((cb) => {
       cb.addEventListener('change', () => {
-        markDayTask(cb.dataset.task, cb.checked);
+        const checked = cb.checked;
+        markDayTask(cb.dataset.task, checked);
         render();
-        document.querySelector(`[data-task="${cb.dataset.task}"]`)?.focus({ preventScroll: true });
+        const nextCb = document.querySelector(`[data-task="${cb.dataset.task}"]`);
+        nextCb?.focus({ preventScroll: true });
+        if (checked) triggerCelebration(nextCb);
       });
     });
 
@@ -2988,7 +3036,9 @@ function bindViewEvents(session) {
           if (!dict.completed.includes(dict.index)) dict.completed.push(dict.index);
           state.dictations[story.id] = dict;
           saveLocalState();
-          root.querySelector('.dictation .mono').textContent = `Réussites · ${dict.completed.length}/${story.lines.length}`;
+          const counter = root.querySelector('.dictation .mono');
+          if (counter) counter.textContent = `Réussites · ${dict.completed.length}/${story.lines.length}`;
+          triggerCelebration(root.querySelector('#dict-form button[type="submit"]') || counter);
         }
       });
     }
@@ -3407,8 +3457,10 @@ function bindViewEvents(session) {
     root.querySelectorAll('.rp-option-card').forEach(card => {
       card.onclick = e => {
         if (e.target.closest('.lex-item') || !pickResponse(dialogue, Number(card.dataset.choice))) return;
+        const isPerfectTurn = dialogue.pending?.choice?.score === 2;
         speakFr(dialogue.pending.model.fr);
         update('rp-feedback');
+        if (isPerfectTurn) triggerCelebration(document.getElementById('rp-feedback'));
       };
     });
     document.getElementById('rp-continue-btn')?.addEventListener('click', () => {
@@ -3425,6 +3477,9 @@ function bindViewEvents(session) {
       if (result) stopAllAudio();
       else speakFr(currentLine(dialogue));
       update(result ? 'rp-result' : 'rp-line');
+      if (result?.credit && result.percent >= 75) {
+        triggerCelebration(document.getElementById('rp-result'));
+      }
     });
   }
 

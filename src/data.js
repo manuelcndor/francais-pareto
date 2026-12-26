@@ -1149,6 +1149,57 @@ export const CATEGORIES = {
         accepted: ['poser'],
         hint: 'Verbe de 5 lettres (jamais « demander une question »)',
         note: 'En français, on ne dit jamais « demander une question », mais toujours « poser une question ».'
+      },
+      {
+        id: 'ex21', type: 'tiles', cat: 'conectores', level: 'B1+',
+        promptEs: 'Exprime une concession nuancée : malgré le retard du train, tu arrives à l\'heure :',
+        answer: 'Même si le train a du retard, j\'arrive quand même à l\'heure.',
+        tokens: ['Même si', 'le train', 'a du retard,', 'j\'arrive', 'quand même', 'à l\'heure.'],
+        distractors: ['Du coup', 'en retard.'],
+        note: '« Même si ... quand même » est une structure très naturelle pour nuancer une difficulté.'
+      },
+      {
+        id: 'ex22', type: 'tiles', cat: 'verbos', level: 'B1+',
+        promptEs: 'Propose poliment de déplacer un rendez-vous à demain matin :',
+        answer: 'Si ça vous arrange, on pourrait fixer le rendez-vous demain matin.',
+        tokens: ['Si ça vous arrange,', 'on pourrait', 'fixer', 'le rendez-vous', 'demain matin.'],
+        distractors: ['on doit', 'hier soir.'],
+        note: '« Si ça vous arrange » + « on pourrait » adoucit toute négociation professionnelle ou quotidienne.'
+      },
+      {
+        id: 'ex23', type: 'tiles', cat: 'oral', level: 'B1→B2',
+        promptEs: 'Réagis spontanément à une proposition d\'amis en français oral :',
+        answer: 'Franchement, on verra plus tard, mais moi ça me dit carrément !',
+        tokens: ['Franchement,', 'on verra', 'plus tard,', 'mais moi', 'ça me dit', 'carrément !'],
+        distractors: ['tant pis', 'jamais !'],
+        note: 'Enchaîner « Franchement », « on verra » et « carrément » donne tout de suite un rythme très naturel.'
+      },
+      {
+        id: 'ex24', type: 'cloze', cat: 'gramatica', level: 'B1+',
+        promptEs: 'Complète avec le subjonctif courant d\'« aller » après « il faut que » :',
+        before: 'Il faut que j\'y',
+        after: 'maintenant, sinon je vais rater le métro.',
+        accepted: ['aille'],
+        hint: 'Subjonctif présent de « aller » (5 lettres)',
+        note: '« Il faut que j\'y aille » est l\'un des subjonctifs les plus utilisés au quotidien en France.'
+      },
+      {
+        id: 'ex25', type: 'cloze', cat: 'conectores', level: 'B1→B2',
+        promptEs: 'Complète le connecteur qui oppose deux préférences :',
+        before: 'Lui il préfère rester en ville,',
+        after: 'que moi j\'adore marcher dehors.',
+        accepted: ['alors'],
+        hint: 'Connecteur de 5 lettres suivi de « que »',
+        note: '« Alors que » sert à opposer deux personnes ou deux habitudes dans la même phrase.'
+      },
+      {
+        id: 'ex26', type: 'cloze', cat: 'supervivencia', level: 'B2',
+        promptEs: 'Complète la formule clé pour confirmer une information sans malentendu :',
+        before: 'Si j\'ai bien',
+        after: ', la pharmacie ferme à vingt heures ?',
+        accepted: ['compris'],
+        hint: 'Participe passé de « comprendre » (7 lettres)',
+        note: '« Si j\'ai bien compris... » te permet de vérifier un horaire ou un prix avec beaucoup d\'aisance.'
       }
     ];
 
